@@ -51,7 +51,7 @@ enum MoveToApplications {
 
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(at: destination, configuration: config) { _, _ in
+        NSWorkspace.shared.openApplication(at: destination, configuration: config) { @Sendable _, _ in      // called off the main thread
             Task { @MainActor in NSApp.terminate(nil) }
         }
         return true

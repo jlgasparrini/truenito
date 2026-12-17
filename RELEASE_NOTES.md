@@ -11,3 +11,5 @@
 
 - Antes de actualizar, ahora ves qué cambió.
 - En Ajustes → Acerca de podés reportar un problema en GitHub.
+- Al mover Truenito a Aplicaciones, la copia original ya no se cierra con un error.
+- Si el servicio del clima anda lento, ya no demora los avisos del SMN.
