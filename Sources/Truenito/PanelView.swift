@@ -251,35 +251,43 @@ private struct CompactWeather: View {
     }
 }
 
-/// One phenomenon: tinted with the level in force, a bar when the level changes over time,
+/// One phenomenon: tinted with the level in force (or the next one), one line per level change,
 /// description and recommendations folded under "Detalles".
 private struct AlertRow: View {
     let group: AlertGroup
     @State private var showDetails = false
 
     private var worst: CAPAlert { group.worst }
-    private var tint: Color { group.current.tint }
-    private var showsBar: Bool { group.timeline.count > 1 && !group.isShortTerm }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        TimelineView(.periodic(from: .now, by: 60)) { row(now: $0.date) }
+    }
+
+    private func row(now: Date) -> some View {
+        let timeline = group.timeline(at: now)
+        let level = timeline.first?.level ?? worst.level
+        let single = timeline.count == 1 || group.isShortTerm
+        return HStack(alignment: .top, spacing: 10) {
             Image(systemName: worst.symbolName)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(group.current.onTint)
+                .foregroundStyle(level.onTint)
                 .frame(width: 30, height: 30)
-                .background(tint, in: Circle())
+                .background(level.tint, in: Circle())
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(worst.displayEvent).font(.headline)
                     Spacer()
-                    if !showsBar {          // the bar's first segment already names the current level
-                        LevelBadge(text: group.isShortTerm ? "Ahora" : group.current.name().capitalized, level: group.current)
+                    if single {             // the list already names each level
+                        LevelBadge(text: group.isShortTerm ? "Ahora" : level.name().capitalized, level: level)
                     }
                 }
-                if showsBar {
-                    TimelineBar(steps: group.timeline).padding(.vertical, 2).accessibilityLabel(timeline)
+                if group.isShortTerm {
+                    Text("Está ocurriendo · " + until(group.alerts.last?.expires, now: now)).font(.subheadline).foregroundStyle(Self.onCard)
+                } else if single, let step = timeline.first {
+                    Text((step.hasStarted(at: now) ? until(step.until, now: now) : span(step, now: now)).capitalizedFirst)
+                        .font(.subheadline).foregroundStyle(Self.onCard)
                 } else {
-                    Text(timeline).font(.subheadline).foregroundStyle(Self.onCard)
+                    steps(timeline, now: now)
                 }
                 if group.mentionsHail {
                     Label("Posible granizo", systemImage: "cloud.hail").font(.caption).foregroundStyle(Self.onCard)
@@ -302,73 +310,53 @@ private struct AlertRow: View {
                 .font(.caption)
             }
         }
-        .card(tint: tint)
+        .card(tint: level.tint)
     }
 
     /// Secondary text on the tinted card: grey would lose contrast against the level colour.
     static let onCard = Color.primary.opacity(0.75)
 
-    /// Also the VoiceOver reading of the bar: "Amarilla hasta las 20:59 · luego naranja hasta el mar 02:59".
-    private var timeline: String {
-        if group.isShortTerm { return "Está ocurriendo · " + until(group.alerts.last?.expires) }
-        let steps = group.timeline
-        if steps.count == 1 { return until(steps[0].until).capitalizedFirst }       // the badge already names the level
-        return steps.enumerated().map { i, step in
-            let level = step.level.name()
-            return (i == 0 ? level.capitalized : "luego " + level) + " " + until(step.until)
-        }.joined(separator: " · ")
-    }
-
-    private func until(_ date: Date?) -> String {
-        guard let date else { return "vigente" }
-        return Calendar.current.isDate(date, inSameDayAs: .now) ? "hasta las \(formatted(date, "HH:mm"))"
-                                                                : "hasta el \(formatted(date, "EEE HH:mm"))"
-    }
-}
-
-/// Levels from now on as coloured segments sized by duration, named inside when they fit,
-/// with the change times underneath.
-private struct TimelineBar: View {
-    let steps: [AlertGroup.Step]
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let now = context.date
-            let ends = steps.map { $0.until ?? now.addingTimeInterval(3600) }
-            let total = max(ends.last!.timeIntervalSince(now), 60)
-            GeometryReader { geo in
-                let w = geo.size.width
-                let x = { (d: Date) in w * min(max(d.timeIntervalSince(now) / total, 0), 1) }
-                ZStack(alignment: .topLeading) {
-                    ForEach(steps.indices, id: \.self) { i in
-                        let from = i == 0 ? 0 : x(ends[i - 1]) + 1
-                        let to = i == steps.count - 1 ? w : x(ends[i]) - 1
-                        ViewThatFits {
-                            Text(steps[i].level.name().capitalized)
-                            Color.clear.frame(width: 0)
-                        }
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(steps[i].level.onTint)
-                        .frame(width: max(to - from, 4), height: 18)
-                        .background(steps[i].level.tint, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .offset(x: from)
-                    }
-                    // shortcut: labels closer than ~50 pt overlap; fine for SMN slots, which last hours.
-                    ForEach(ends.indices.dropLast(), id: \.self) { i in
-                        Text(time(ends[i])).position(x: min(max(x(ends[i]), 24), w - 24), y: 29)
-                    }
-                    Text("Ahora").position(x: 16, y: 29)
-                    Text(time(ends.last!)).fixedSize().frame(width: w, alignment: .trailing).position(x: w / 2, y: 29)
+    private func steps(_ steps: [AlertGroup.Step], now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(steps.indices, id: \.self) { i in
+                let step = steps[i], inForce = step.hasStarted(at: now)
+                HStack(spacing: 7) {
+                    Circle().fill(step.level.tint).frame(width: 8, height: 8)
+                    Text(step.level.name().capitalized + (inForce ? " ahora" : "")).fontWeight(inForce ? .semibold : .regular)
+                    Spacer(minLength: 8)
+                    Text(inForce ? until(step.until, now: now) : span(step, now: now))
+                        .monospacedDigit().foregroundStyle(inForce ? .primary : Self.onCard)
                 }
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(AlertRow.onCard)
+                .accessibilityElement(children: .combine)
             }
         }
-        .frame(height: 36)
+        .font(.subheadline)
     }
 
-    private func time(_ d: Date) -> String {
-        formatted(d, Calendar.current.isDate(d, inSameDayAs: .now) ? "HH:mm" : "EEE HH:mm")
+    /// "hasta las 21 h", "hasta el vie 9 h".
+    private func until(_ date: Date?, now: Date) -> String {
+        guard let date else { return "vigente" }
+        let sameDay = Calendar.current.isDate(onMinute(date), inSameDayAs: now)
+        return sameDay ? "hasta las \(clock(date))" : "hasta el \(day(date, now: now)) \(clock(date))"
+    }
+
+    /// "hoy 3 a 21 h", "hoy 21 h a vie 9 h".
+    private func span(_ step: AlertGroup.Step, now: Date) -> String {
+        guard let start = step.start else { return until(step.until, now: now) }
+        let from = "\(day(start, now: now)) \(clock(start))"
+        guard let end = step.until else { return "desde \(from)" }
+        if day(start, now: now) != day(end, now: now) { return "\(from) a \(day(end, now: now)) \(clock(end))" }
+        return from.replacingOccurrences(of: " h", with: "") + " a " + clock(end)
+    }
+
+    private func day(_ date: Date, now: Date) -> String {
+        Calendar.current.isDate(onMinute(date), inSameDayAs: now) ? "hoy" : formatted(onMinute(date), "EEE")
+    }
+
+    /// "21 h" on the hour, "21:30" otherwise.
+    private func clock(_ date: Date) -> String {
+        let date = onMinute(date)
+        return Calendar.current.component(.minute, from: date) == 0 ? formatted(date, "H") + " h" : formatted(date, "H:mm")
     }
 }
 

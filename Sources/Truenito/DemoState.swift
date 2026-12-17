@@ -11,7 +11,9 @@ struct DemoState {
     var headline = ""
     var shortTerm = false
     var description = ""
-    /// Reproduce the real 2026-11-16 case: one storm as two identical yellow files plus an orange one later.
+    /// Hours until it starts: the SMN often publishes alerts for the next day.
+    var startsIn = 0.0
+    /// One storm as the SMN sends it: two identical yellow files about to end, orange, and yellow again after a gap.
     var splitLikeSMN = false
     /// Adds a second, calm city to show the panel with several cities.
     var otherCity = false
@@ -32,6 +34,8 @@ struct DemoState {
         DemoState(title: "🟡→🟠 Tormenta en varios tramos (caso real)", event: "Tormentas", severity: "Moderate",
                   description: "El área será afectada por tormentas, algunas fuertes o puntualmente severas. Las mismas podrán estar acompañadas por fuertes precipitaciones en cortos períodos, frecuente actividad eléctrica, ocasional granizo y ráfagas intensas. Se esperan valores de precipitación acumulada entre 30 y 70 mm, que pueden ser superados en forma puntual.",
                   splitLikeSMN: true),
+        DemoState(title: "🕒 Alerta amarilla que todavía no empezó", event: "Tormentas", severity: "Moderate",
+                  description: "Tormentas aisladas, algunas fuertes.", startsIn: 12),
         DemoState(title: "🏙️ Dos ciudades, alerta en una", event: "Viento Zonda", severity: "Severe",
                   description: "Ráfagas de hasta 90 km/h.", otherCity: true),
         DemoState(title: "⚠️ Aviso naranja a corto plazo (granizo)", event: "TORMENTAS FUERTES", severity: "Severe",
@@ -43,14 +47,22 @@ struct DemoState {
     func alerts(now: Date) -> [CAPAlert] {
         guard var first = alert(now: now) else { return [] }
         guard splitLikeSMN else { return [first] }
-        first.expires = now.addingTimeInterval(2 * 3600)
+        let hour = Calendar.current.dateInterval(of: .hour, for: now)!.start
+        let at = { (hours: Double) in hour.addingTimeInterval(hours * 3600) }
+        first.onset = at(-5)
+        first.expires = at(1) - 1
         var twin = first
         twin.identifier = "demo-\(UUID().uuidString)"
         var later = first
         later.identifier = "demo-\(UUID().uuidString)"
         later.severity = "Severe"
-        later.expires = now.addingTimeInterval(8 * 3600)
-        return [later, first, twin]
+        later.onset = at(1)
+        later.expires = at(19) - 1
+        var last = first
+        last.identifier = "demo-\(UUID().uuidString)"
+        last.onset = at(25)
+        last.expires = at(31) - 1
+        return [later, first, twin, last]
     }
 
     private func alert(now: Date) -> CAPAlert? {
@@ -62,7 +74,8 @@ struct DemoState {
         a.severity = severity
         a.description = description
         a.instruction = instruction
-        a.expires = now.addingTimeInterval(shortTerm ? 3600 : 9 * 3600)
+        if startsIn > 0 { a.onset = now.addingTimeInterval(startsIn * 3600) }
+        a.expires = now.addingTimeInterval(shortTerm ? 3600 : (startsIn + 9) * 3600)
         a.url = URL(string: "https://ssl.smn.gob.ar/feeds/CAP/" + (shortTerm ? "avisocortoplazo/demo.xml" : "xml_generados/demo.xml"))
         return a
     }

@@ -7,14 +7,15 @@ struct NoticesTests {
     let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     let cba = City(name: "Córdoba, Córdoba", coordinate: Coordinate(lat: -31.4, lon: -64.2))
 
-    func a(_ id: String, _ severity: String, hours: Double, event: String = "Tormentas") -> CAPAlert {
+    func a(_ id: String, _ severity: String, from: Double? = nil, hours: Double, event: String = "Tormentas") -> CAPAlert {
         var x = alert(id, event, severity)
+        x.onset = from.map { t0.addingTimeInterval($0 * 3600) }
         x.expires = t0.addingTimeInterval(hours * 3600)
         return x
     }
 
     /// The real SMN shape: yellow until +h, then orange.
-    func storm(yellowFor h: Double) -> [CAPAlert] { [a("y", "Moderate", hours: h), a("o", "Severe", hours: h + 6)] }
+    func storm(yellowFor h: Double) -> [CAPAlert] { [a("y", "Moderate", hours: h), a("o", "Severe", from: h, hours: h + 6)] }
 
     @Test func escalationWithinTheHourIsAnnouncedOnce() {
         let place = Place(city: rc, alerts: storm(yellowFor: 0.75))

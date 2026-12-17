@@ -70,9 +70,9 @@ public func planNotices(places: [Place], previous: NoticeState, now: Date, parti
         }
         let justAnnounced = Set(fresh.map(\.eventKey))
         for group in groupAlerts(place.alerts) where !group.isShortTerm {
-            let steps = group.timeline
+            let steps = group.timeline(at: now)
             for i in steps.indices.dropFirst() where steps[i].level > steps[i - 1].level {
-                guard let start = steps[i - 1].until, start > now, start.timeIntervalSince(now) <= escalationLead
+                guard let start = steps[i].start, start > now, start.timeIntervalSince(now) <= escalationLead
                 else { continue }
                 let key = "\(prefix)\(group.id)|\(steps[i].level.rawValue)|\(Int(start.timeIntervalSince1970))"
                 state.escalations.insert(key)

@@ -110,10 +110,17 @@ final class AlertNotifier: NSObject, UNUserNotificationCenterDelegate {
     }
 }
 
-/// "Vigente hasta lun 16 18:00".
+/// "Vigente hasta lun 16 18:00", or "Desde lun 16 15:00 hasta lun 16 21:00" when it hasn't started.
 @MainActor func validity(of alert: CAPAlert) -> String {
     guard let expires = alert.expires else { return "Vigente" }
-    return "Vigente hasta \(formatted(expires, "EEE d HH:mm"))"
+    let end = formatted(onMinute(expires), "EEE d HH:mm")
+    if let onset = alert.onset, onset > Date() { return "Desde \(formatted(onset, "EEE d HH:mm")) hasta \(end)" }
+    return "Vigente hasta \(end)"
+}
+
+/// SMN slots end at 20:59:59; people read that as 21:00.
+func onMinute(_ date: Date) -> Date {
+    Date(timeIntervalSinceReferenceDate: (date.timeIntervalSinceReferenceDate / 60).rounded() * 60)
 }
 
 /// Date in Argentine Spanish with a fixed pattern, e.g. "EEE d HH:mm" -> "lun 16 18:00".
