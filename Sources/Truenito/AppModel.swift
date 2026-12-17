@@ -7,7 +7,7 @@ import Sparkle
 struct PlaceStatus: Identifiable {
     let city: City
     let alerts: [CAPAlert]
-    /// Next 24 h of the hourly forecast (only fetched while an alert is active).
+    /// Next 24 h of the hourly forecast.
     let hours: [HourPoint]
     let current: CurrentWeather?
     var id: String { city.id }
@@ -117,6 +117,7 @@ final class AppModel: ObservableObject {
         notifier.refreshAuthorizationStatus()        // the user may toggle it in System Settings at any time
         guard !isDemo, !cities.isEmpty else { return }
         announce(await monitor.check(cities))
+        sendBriefing()
     }
 
     func addCity(_ city: City) async {
@@ -148,7 +149,7 @@ final class AppModel: ObservableObject {
         for notice in wanted {
             switch notice {
             case .new(let alert, let city):
-                notifier.post(alert, city: named ? city.name : nil, body: report(for: city) ?? alert.displayDescription)
+                notifier.post(alert, city: named ? city.name : nil, body: noticeBody(alert, hours: hours(for: city), now: Date()))
             case .escalation(let event, let level, let at, let city):
                 notifier.postEscalation(event: event, to: level, at: at, city: named ? city.name : nil)
             case .ended(let event, _, let city):
@@ -160,12 +161,18 @@ final class AppModel: ObservableObject {
         onAlarm(worst, policy.reaction(to: worst, at: Date()))
     }
 
-    /// "Más cuidado de 15 a 18 h…" for the city's forecast, or nil without risky hours.
-    private func report(for city: City) -> String? {
-        guard let forecast = monitor.places.first(where: { $0.city == city })?.forecast else { return nil }
+    private func hours(for city: City) -> [HourPoint] {
         let now = Date()
-        let text = SMNCore.report(riskWindows(forecast, from: now, to: now.addingTimeInterval(24 * 3600)))
-        return text.isEmpty ? nil : text
+        return monitor.places.first { $0.city == city }?.forecast?.points(from: now, to: now.addingTimeInterval(24 * 3600)) ?? []
+    }
+
+    /// The quiet heads-up about a risky day: a banner, without blinking or sound.
+    private func sendBriefing() {
+        let now = Date()
+        guard let b = briefing(monitor.places, time: Preferences.briefingTime, now: now, lastSent: Preferences.lastBriefing)
+        else { return }
+        Preferences.lastBriefing = now
+        notifier.postBriefing(b)
     }
 
     // MARK: - Demo states (development builds only)
@@ -175,9 +182,9 @@ final class AppModel: ObservableObject {
     func runDemo(_ state: DemoState, announce: Bool = true) {
         let now = Date()
         let alerts = state.alerts(now: now)
-        demo = (alerts, alerts.isEmpty ? [] : state.hours(now: now), state.otherCity)
+        demo = (alerts, alerts.isEmpty && !state.riskOnly ? [] : state.hours(now: now), state.otherCity)
         if announce, let alert = mostSevere(alerts) {
-            notifier.post(alert, city: nil, body: "(Prueba) " + alert.displayDescription)
+            notifier.post(alert, city: nil, body: "(Prueba) " + noticeBody(alert, hours: state.hours(now: now), now: now))
             onAlarm(alert.level, Preferences.alarmPolicy.reaction(to: alert.level, at: now))
         }
     }

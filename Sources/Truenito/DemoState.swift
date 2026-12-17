@@ -15,12 +15,15 @@ struct DemoState {
     var startsIn = 0.0
     /// One storm as the SMN sends it: two identical yellow files about to end, orange, and yellow again after a gap.
     var splitLikeSMN = false
+    /// No alert, but the forecast has risky hours.
+    var riskOnly = false
     /// Adds a second, calm city to show the panel with several cities.
     var otherCity = false
     var instruction = "1- Evitá salir. 2- Retirá objetos que puedan volarse. 3- Desconectá los electrodomésticos si ingresa agua."
 
     static let all: [DemoState] = [
         DemoState(title: "Sin alertas", event: "", severity: ""),
+        DemoState(title: "🌦️ Sin alertas, con riesgo en el pronóstico", event: "", severity: "", riskOnly: true),
         DemoState(title: "🟡 Alerta amarilla por tormentas", event: "Tormentas", severity: "Moderate",
                   description: "Tormentas aisladas, algunas fuertes, con ocasional caída de granizo."),
         DemoState(title: "🟡 Alerta amarilla por nevadas", event: "Nevadas", severity: "Moderate",
@@ -30,7 +33,7 @@ struct DemoState {
         DemoState(title: "🟠 Alerta naranja por viento zonda", event: "Viento Zonda", severity: "Severe",
                   description: "Ráfagas de hasta 90 km/h."),
         DemoState(title: "🔴 Alerta roja por tormentas", event: "Tormentas", severity: "Extreme",
-                  description: "Tormentas severas con lluvias intensas."),
+                  description: "El área será afectada por tormentas fuertes, algunas severas. Las mismas podrán estar acompañadas por abundantes precipitaciones, granizo de diversos tamaños, ráfagas intensas que pueden superar los 90 km/h y frecuente actividad eléctrica. Se esperan valores de precipitación acumulada entre 70 y 120 mm en todo el periodo de alerta."),
         DemoState(title: "🟡→🟠 Tormenta en varios tramos (caso real)", event: "Tormentas", severity: "Moderate",
                   description: "El área será afectada por tormentas, algunas fuertes o puntualmente severas. Las mismas podrán estar acompañadas por fuertes precipitaciones en cortos períodos, frecuente actividad eléctrica, ocasional granizo y ráfagas intensas. Se esperan valores de precipitación acumulada entre 30 y 70 mm, que pueden ser superados en forma puntual.",
                   splitLikeSMN: true),

@@ -67,6 +67,19 @@ struct LevelTests {
         #expect(alert("1", event, "Moderate").symbolName == symbol)
     }
 
+    /// Sentences copied from real alerts (2026-11-17).
+    @Test func readsTheFiguresOutOfTheDescription() {
+        var a = CAPAlert()
+        a.description = "Podrán estar acompañadas por granizo, ráfagas intensas que pueden superar los 90 km/h. Se esperan valores de precipitación acumulada entre 70 y 120 mm en todo el periodo."
+        #expect(a.accumulation == "70 a 120 mm")
+        #expect(a.gusts == "más de 90 km/h")
+        a.description = "Viento Zonda con velocidades entre 30 y 50 km/h, con ráfagas que pueden superar los 70 km/h."
+        #expect(a.accumulation == nil)
+        #expect(a.gusts == "más de 70 km/h")
+        a.description = "Ocasional granizo y ráfagas intensas. Otra frase de hasta 50 km/h."
+        #expect(a.gusts == nil)
+    }
+
     @Test func mostSevereWinsAndShortTermBreaksTies() {
         let wind = alert("1", "Viento", "Severe"), storm = alert("2", "Tormentas", "Moderate")
         let notice = alert("3", "TORMENTAS FUERTES", "Severe", shortTerm: true)

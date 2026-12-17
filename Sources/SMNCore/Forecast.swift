@@ -4,6 +4,8 @@ import Foundation
 public struct HourlyForecast: Decodable, Sendable {
     public let hours: [HourPoint]
 
+    init(hours: [HourPoint]) { self.hours = hours }
+
     public static func url(for c: Coordinate) -> URL {
         URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(c.lat)&longitude=\(c.lon)"
             + "&hourly=precipitation,wind_gusts_10m,weather_code,snowfall"
@@ -39,12 +41,6 @@ public struct HourlyForecast: Decodable, Sendable {
                              snowfall: (h.snowfall[safe: i] ?? nil) ?? 0)
         }
     }
-}
-
-public struct RiskWindow: Equatable, Sendable {
-    public let start: Date
-    public let end: Date          // exclusive: start of the hour after the last risky one
-    public let reasons: [String]
 }
 
 /// Thresholds for "be careful" hours. Rough, conservative values.
@@ -85,52 +81,6 @@ extension HourlyForecast {
     public func points(from: Date, to: Date) -> [HourPoint] {
         hours.filter { $0.date.addingTimeInterval(3600) > from && $0.date < to }
     }
-}
-
-/// Groups consecutive risky hours between `from` and `to` into windows.
-public func riskWindows(_ f: HourlyForecast, from: Date, to: Date) -> [RiskWindow] {
-    riskWindows(f.points(from: from, to: to))
-}
-
-/// Groups consecutive risky hours into windows.
-public func riskWindows(_ points: [HourPoint]) -> [RiskWindow] {
-    var windows: [RiskWindow] = []
-    var current: (start: Date, end: Date, reasons: [String])?
-
-    func close() {
-        if let c = current { windows.append(RiskWindow(start: c.start, end: c.end, reasons: c.reasons)) }
-        current = nil
-    }
-
-    for p in points {
-        let reasons = p.risks
-        let hourEnd = p.date.addingTimeInterval(3600)
-        if reasons.isEmpty { close(); continue }
-        if var c = current, c.end == p.date {
-            c.end = hourEnd
-            for r in reasons where !c.reasons.contains(r) { c.reasons.append(r) }
-            current = c
-        } else {
-            close()
-            current = (p.date, hourEnd, reasons)
-        }
-    }
-    close()
-    return windows
-}
-
-/// Human report: one line per window, e.g. "🕒 16:00–19:00 — tormenta, ráfagas".
-public func report(_ windows: [RiskWindow], timeZone: TimeZone = .current) -> String {
-    guard !windows.isEmpty else {
-        return "El pronóstico horario no marca horas de riesgo en las próximas 24 h, pero la alerta sigue vigente."
-    }
-    let hm = DateFormatter()
-    hm.dateFormat = "EEE HH:mm"
-    hm.locale = Locale(identifier: "es_AR")
-    hm.timeZone = timeZone
-    return "Horarios con más cuidado:\n" + windows.map {
-        "🕒 \(hm.string(from: $0.start))–\(hm.string(from: $0.end).suffix(5)) — \($0.reasons.joined(separator: ", "))"
-    }.joined(separator: "\n")
 }
 
 extension Array {

@@ -34,6 +34,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.quietYellowAtNight) private var quietYellowAtNight = false
     @AppStorage(Preferences.Key.appearance) private var appearance = "system"
     @AppStorage(Preferences.Key.minimumLevel) private var minimumLevel = AlertLevel.yellow.rawValue
+    @AppStorage(Preferences.Key.briefing) private var briefing = BriefingTime.morning.rawValue
 
     @State private var query = ""
     @State private var results: [City] = []
@@ -116,6 +117,16 @@ struct SettingsView: View {
                 Text("De 23 a 7 h solo parpadean. Las naranjas y rojas suenan siempre.")
             }
             .disabled(!soundEnabled)
+        }
+        Section {
+            Picker(selection: $briefing) {
+                Text("No").tag(BriefingTime.off.rawValue)
+                Text("Ese día, a las 8 h").tag(BriefingTime.morning.rawValue)
+                Text("La noche anterior, a las 20 h").tag(BriefingTime.evening.rawValue)
+            } label: {
+                Text("Anticiparme un día con riesgo")
+                Text("Según el pronóstico, aunque el SMN no haya emitido una alerta. No suena.")
+            }
         }
     }
 

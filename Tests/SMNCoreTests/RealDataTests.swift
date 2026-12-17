@@ -17,7 +17,9 @@ struct RealDataTests {
         #expect(a.level == .orange)
         #expect(!a.isShortTerm)
         #expect(a.symbolName == "cloud.bolt.rain")
-        #expect(a.expires == ISO8601DateFormatter().date(from: "2026-11-17T02:59:59-03:00"))
+        // The file says 21:00 to 02:59:59 "-03:00", but those hours are UTC: the night slot is 18 to 24.
+        #expect(a.onset == ISO8601DateFormatter().date(from: "2026-11-16T18:00:00-03:00"))
+        #expect(a.expires == ISO8601DateFormatter().date(from: "2026-11-16T23:59:59-03:00"))
         #expect(!a.instruction.isEmpty)
         #expect(a.contains(Coordinate(lat: -31.977, lon: -64.352)))
         #expect(!a.contains(Coordinate(lat: -54.8, lon: -68.3)))      // Ushuaia
@@ -28,12 +30,26 @@ struct RealDataTests {
         let url = URL(string: "https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/2026_11_16_2255_cap_es.xml")!
         let a = try #require(CAPParser.parse(try fixture("aviso-corto-plazo"), url: url))
         #expect(a.event == "TORMENTAS SEVERAS")
+        #expect(a.expires == ISO8601DateFormatter().date(from: "2026-11-16T20:55:00-03:00"))     // written as 23:55
         #expect(a.level == .orange)
         #expect(a.levelLabel == "Aviso naranja")
         #expect(a.isShortTerm)
         #expect(a.mentionsHail)
         #expect(a.symbolName == "exclamationmark.triangle.fill")
         #expect(a.contains(Coordinate(lat: -32.481, lon: -61.81)))
+    }
+}
+
+/// If the SMN starts writing the right hours, they must be left alone.
+@Suite("SMN clock")
+struct ClockTests {
+    @Test func correctFilesAreNotShifted() throws {
+        let iso = ISO8601DateFormatter()
+        let alert = Data("<alert><sent>2026-12-17T06:31:00-03:00</sent><info><onset>2026-12-17T12:00:00-03:00</onset><expires>2026-12-17T17:59:59-03:00</expires></info></alert>".utf8)
+        #expect(CAPParser.parse(alert, url: capURL("1"))?.expires == iso.date(from: "2026-12-17T17:59:59-03:00"))
+        let notice = Data("<alert><sent>2026-11-16T19:55:00-03:00</sent><info><expires>2026-11-16T20:55:00-03:00</expires></info></alert>".utf8)
+        #expect(CAPParser.parse(notice, url: capURL("2026_11_16_2255_cap_es", shortTerm: true))?.expires
+                == iso.date(from: "2026-11-16T20:55:00-03:00"))
     }
 }
 

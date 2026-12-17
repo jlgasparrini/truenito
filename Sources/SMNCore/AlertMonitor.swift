@@ -24,6 +24,9 @@ public final class AlertMonitor: ObservableObject {
     private var weatherFetchedAt: Date?
     /// Open-Meteo refreshes current conditions every 15 min; asking more often only costs requests.
     static let weatherInterval: TimeInterval = 15 * 60
+    /// Without an alert the hourly forecast only feeds the risk line and the advance notice.
+    static let calmForecastInterval: TimeInterval = 3 * 3600
+    private var forecastFetchedAt: [City: Date] = [:]
     /// True while a check runs; the panel shows a spinner instead of the refresh button.
     @Published public private(set) var isChecking = false
 
@@ -77,11 +80,12 @@ public final class AlertMonitor: ObservableObject {
                    let fresh = try? JSONDecoder().decode(CurrentWeather.self, from: await http.data(from: CurrentWeather.url(for: c))) {
                     found[i].current = fresh                  // on a failure the last reading stays
                 }
-                guard !found[i].alerts.isEmpty else { continue }
                 found[i].forecast = before?.forecast
-                if weatherDue || found[i].forecast == nil,
+                let age = forecastFetchedAt[found[i].city].map { current.timeIntervalSince($0) } ?? .infinity
+                if age >= (found[i].alerts.isEmpty ? Self.calmForecastInterval : Self.weatherInterval),
                    let fresh = try? JSONDecoder().decode(HourlyForecast.self, from: await http.data(from: HourlyForecast.url(for: c))) {
                     found[i].forecast = fresh
+                    forecastFetchedAt[found[i].city] = current
                 }
             }
             if weatherDue { weatherFetchedAt = current }

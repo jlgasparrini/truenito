@@ -1,7 +1,7 @@
 import Foundation
 
 /// Weather right now plus today's range, from Open-Meteo. Fetched on every check for every city
-/// (unlike the hourly forecast, which is only fetched while an alert is in force).
+/// (unlike the hourly forecast, which is fetched less often while there's no alert).
 public struct CurrentWeather: Decodable, Equatable, Sendable {
     public let temperature: Double        // °C
     public let weatherCode: Int

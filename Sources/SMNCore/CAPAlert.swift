@@ -89,6 +89,17 @@ extension CAPAlert {
     public var displayEvent: String { sentenceCased(event) }
     public var displayDescription: String { sentenceCased(description) }
 
+    /// "30 a 70 mm" (or cm of snow). SMN descriptions are templates: the figures are what changes between alerts.
+    public var accumulation: String? {
+        description.firstMatch(of: /(?i)entre (\d+) y (\d+) (mm|cm)/).map { "\($0.1) a \($0.2) \($0.3)" }
+    }
+
+    /// "más de 90 km/h" or "hasta 90 km/h"; nil when the text gives no figure for gusts.
+    public var gusts: String? {
+        description.firstMatch(of: /(?i)r[áa]fagas[^.]*?(superar los|hasta) (\d+) km\/h/)
+            .map { "\($0.1.lowercased() == "hasta" ? "hasta" : "más de") \($0.2) km/h" }
+    }
+
     /// SMN recommendations as separate steps. Alerts number them ("1- Evitá salir. 2- No saques…");
     /// short-term notices write plain sentences.
     public var instructionSteps: [String] {

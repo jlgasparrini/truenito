@@ -55,14 +55,20 @@ struct PanelView: View {
                         .padding(.top, 4)
                     }
                     ForEach(groups) { AlertRow(group: $0) }
-                    if !place.hours.isEmpty {
-                        ForecastCard(hours: place.hours, level: groups.map(\.worst.level).max() ?? .yellow)
-                    }
+                    if !place.hours.isEmpty { ForecastCard(hours: place.hours) }
                 }
+                if !advice.isEmpty { Advice(alerts: advice) }
                 let calmPlaces = places.filter(\.alerts.isEmpty)
                 if alertCount == 0 || !calmPlaces.isEmpty { calm(calmPlaces) }
+                // One calm city has room for its forecast; several say it in a line each.
+                if !several, let place = calmPlaces.first, Outlook(place.hours) != nil { ForecastCard(hours: place.hours) }
             }
         }
+    }
+
+    /// The worst alert of each phenomenon across all cities.
+    private var advice: [CAPAlert] {
+        groupAlerts(places.flatMap(\.alerts)).map(\.worst).filter { !$0.instructionSteps.isEmpty }
     }
 
     private var header: some View {
@@ -161,6 +167,9 @@ struct PanelView: View {
                         if let current = place.current { CompactWeather(current: current) }
                     }
                     .padding(.leading, 26)
+                    if let outlook = Outlook(place.hours), outlook.risk >= .moderate {
+                        Text(outlook.title(now: .now)).font(.caption).foregroundStyle(.secondary).padding(.leading, 26)
+                    }
                 }
             }
         }
@@ -251,11 +260,10 @@ private struct CompactWeather: View {
     }
 }
 
-/// One phenomenon: tinted with the level in force (or the next one), one line per level change,
-/// description and recommendations folded under "Detalles".
+/// One phenomenon: tinted with the level in force (or the next one), with a bar of its
+/// time slots and the figures the SMN gives.
 private struct AlertRow: View {
     let group: AlertGroup
-    @State private var showDetails = false
 
     private var worst: CAPAlert { group.worst }
 
@@ -266,7 +274,7 @@ private struct AlertRow: View {
     private func row(now: Date) -> some View {
         let timeline = group.timeline(at: now)
         let level = timeline.first?.level ?? worst.level
-        let single = timeline.count == 1 || group.isShortTerm
+        let segments = SlotBar.segments(timeline)
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: worst.symbolName)
                 .font(.system(size: 15, weight: .semibold))
@@ -277,40 +285,60 @@ private struct AlertRow: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text(worst.displayEvent).font(.headline)
                     Spacer()
-                    if single {             // the list already names each level
-                        LevelBadge(text: group.isShortTerm ? "Ahora" : level.name().capitalized, level: level)
+                    if group.isShortTerm {
+                        LevelBadge(text: "Ahora", level: level)
+                    } else if let start = timeline.first?.start, start > now {
+                        Text(startsIn(start, now: now)).font(.caption).foregroundStyle(Self.onCard)
                     }
                 }
                 if group.isShortTerm {
                     Text("Está ocurriendo · " + until(group.alerts.last?.expires, now: now)).font(.subheadline).foregroundStyle(Self.onCard)
-                } else if single, let step = timeline.first {
-                    Text((step.hasStarted(at: now) ? until(step.until, now: now) : span(step, now: now)).capitalizedFirst)
-                        .font(.subheadline).foregroundStyle(Self.onCard)
+                } else if segments.count <= SlotBar.maxSegments {
+                    SlotBar(segments: segments, now: now)
+                        .padding(.top, 2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(spoken(timeline, now: now))
                 } else {
                     steps(timeline, now: now)
                 }
-                if group.mentionsHail {
-                    Label("Posible granizo", systemImage: "cloud.hail").font(.caption).foregroundStyle(Self.onCard)
-                }
-                DisclosureGroup("Detalles", isExpanded: $showDetails) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        if worst.displayDescription != worst.displayEvent {
-                            Text(worst.displayDescription).font(.callout).fixedSize(horizontal: false, vertical: true)
-                        }
-                        if !worst.instructionSteps.isEmpty {
-                            Text("Qué hacer").font(.callout.weight(.semibold))
-                            ForEach(worst.instructionSteps, id: \.self) { step in
-                                Label(step, systemImage: "checkmark").font(.callout)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                    }
-                    .padding(.top, 4)
-                }
-                .font(.caption)
+                facts
             }
         }
         .card(tint: level.tint)
+    }
+
+    /// What sets this alert apart from others of its kind; the SMN's full text is the same template every time.
+    @ViewBuilder private var facts: some View {
+        if group.isShortTerm || (worst.accumulation == nil && worst.gusts == nil && !group.mentionsHail) {
+            if worst.displayDescription != worst.displayEvent {
+                Text(worst.displayDescription).font(.caption).foregroundStyle(Self.onCard).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            HStack(spacing: 10) {
+                if let rain = worst.accumulation {
+                    fact(rain, rain.hasSuffix("cm") ? "snowflake" : "drop").accessibilityLabel("Acumulado de \(rain)")
+                }
+                if let gusts = worst.gusts { fact(gusts, "wind").accessibilityLabel("Ráfagas de \(gusts)") }
+                if group.mentionsHail { fact("Granizo", "cloud.hail").accessibilityLabel("Posible granizo") }
+            }
+            .font(.caption)
+            .foregroundStyle(Self.onCard)
+        }
+    }
+
+    private func fact(_ text: String, _ symbol: String) -> some View {
+        HStack(spacing: 4) { Image(systemName: symbol); Text(text) }.fixedSize()
+    }
+
+    /// "Empieza en 5 h", for alerts published ahead of time.
+    private func startsIn(_ start: Date, now: Date) -> String {
+        let minutes = max(1, Int((start.timeIntervalSince(now) / 60).rounded()))
+        return "Empieza en " + (minutes < 60 ? "\(minutes) min" : "\(Int((Double(minutes) / 60).rounded())) h")
+    }
+
+    private func spoken(_ steps: [AlertGroup.Step], now: Date) -> String {
+        steps.map { "\($0.level.name().capitalized) " + ($0.hasStarted(at: now) ? until($0.until, now: now) : span($0, now: now)) }
+            .joined(separator: ", luego ")
     }
 
     /// Secondary text on the tinted card: grey would lose contrast against the level colour.
@@ -348,15 +376,116 @@ private struct AlertRow: View {
         if day(start, now: now) != day(end, now: now) { return "\(from) a \(day(end, now: now)) \(clock(end))" }
         return from.replacingOccurrences(of: " h", with: "") + " a " + clock(end)
     }
+}
 
-    private func day(_ date: Date, now: Date) -> String {
-        Calendar.current.isDate(onMinute(date), inSameDayAs: now) ? "hoy" : formatted(onMinute(date), "EEE")
+@MainActor private func day(_ date: Date, now: Date) -> String {
+    Calendar.current.isDate(onMinute(date), inSameDayAs: now) ? "hoy" : formatted(onMinute(date), "EEE")
+}
+
+/// "21 h" on the hour, "21:30" otherwise.
+@MainActor private func clock(_ date: Date) -> String {
+    let date = onMinute(date)
+    return Calendar.current.component(.minute, from: date) == 0 ? formatted(date, "H") + " h" : formatted(date, "H:mm")
+}
+
+/// Time slots as coloured segments, hours without alert in grey. Each one gets the room its labels need
+/// and shares the rest by duration, so labels never collide however short the slot is.
+private struct SlotBar: View {
+    struct Segment { let level: AlertLevel?; let start: Date?; let end: Date? }
+
+    static let maxSegments = 4          // what fits in the card; longer timelines are listed instead
+    private static let gap: CGFloat = 2, minWidth: CGFloat = 48, lastMinWidth: CGFloat = 86
+
+    let segments: [Segment]
+    let now: Date
+
+    static func segments(_ steps: [AlertGroup.Step]) -> [Segment] {
+        var result: [Segment] = []
+        for step in steps {
+            if let end = result.last?.end, let start = step.start, start.timeIntervalSince(end) > 60 {
+                result.append(Segment(level: nil, start: end, end: start))
+            }
+            result.append(Segment(level: step.level, start: step.start, end: step.until))
+        }
+        return result
     }
 
-    /// "21 h" on the hour, "21:30" otherwise.
-    private func clock(_ date: Date) -> String {
-        let date = onMinute(date)
-        return Calendar.current.component(.minute, from: date) == 0 ? formatted(date, "H") + " h" : formatted(date, "H:mm")
+    var body: some View {
+        GeometryReader { geo in
+            let widths = widths(in: geo.size.width)
+            HStack(alignment: .top, spacing: Self.gap) {
+                ForEach(segments.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 3) {
+                        bar(segments[i].level)
+                        HStack(spacing: 0) {
+                            Text(startLabel(i))
+                            Spacer(minLength: 0)
+                            if i == segments.count - 1, let end = segments[i].end {
+                                Text(label(end, after: segments[i].start.map { max($0, now) } ?? now))
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
+                    }
+                    .frame(width: widths[i])
+                }
+            }
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(AlertRow.onCard)
+        }
+        .frame(height: 35)
+    }
+
+    private func bar(_ level: AlertLevel?) -> some View {
+        Text(level?.name().capitalized ?? "—")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(level?.onTint ?? .secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 18)
+            .background(level?.tint ?? Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+    }
+
+    private func widths(in total: CGFloat) -> [CGFloat] {
+        let minimums = segments.indices.map { $0 == segments.count - 1 ? Self.lastMinWidth : Self.minWidth }
+        let hours = segments.map { s in
+            max(0, (s.end ?? now.addingTimeInterval(3600)).timeIntervalSince(max(s.start ?? now, now)))
+        }
+        let spare = max(0, total - minimums.reduce(0, +) - Self.gap * CGFloat(segments.count - 1))
+        let all = max(hours.reduce(0, +), 1)
+        return zip(minimums, hours).map { $0 + spare * $1 / all }
+    }
+
+    private func startLabel(_ i: Int) -> String {
+        guard let start = segments[i].start, start > now else { return "Ahora" }
+        return label(start, after: i == 0 ? nil : max(segments[i - 1].start ?? now, now))
+    }
+
+    /// Names the day only when it changes: "21 h", "vie 3 h".
+    private func label(_ date: Date, after previous: Date?) -> String {
+        if let previous, Calendar.current.isDate(onMinute(date), inSameDayAs: onMinute(previous)) { return clock(date) }
+        return "\(day(date, now: now)) \(clock(date))"
+    }
+}
+
+/// The SMN's advice, once per phenomenon for the whole panel: it is the same text in every city.
+private struct Advice: View {
+    let alerts: [CAPAlert]
+    @State private var expanded = false
+
+    var body: some View {
+        DisclosureGroup("Qué hacer", isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(alerts) { alert in
+                    if alerts.count > 1 { Text(alert.displayEvent).font(.callout.weight(.semibold)) }
+                    ForEach(alert.instructionSteps, id: \.self) { step in
+                        Label(step, systemImage: "checkmark").font(.callout).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .padding(.top, 4)
+        }
+        .font(.callout)
+        .card()
     }
 }
 
@@ -384,75 +513,81 @@ private extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
+/// Our reading of the hourly forecast: the risk in one sentence and a bar per hour. Its blue scale keeps
+/// the estimate apart from the SMN's yellow, orange and red.
 private struct ForecastCard: View {
     let hours: [HourPoint]
-    /// The riskiest hours are shaded in the colour of the worst level they fall under.
-    let level: AlertLevel
-
-    private var windows: [RiskWindow] { riskWindows(hours) }
-    /// A chart of near-zero rain is noise: show it only for risky hours or at least 1 mm somewhere.
-    private var worthCharting: Bool { !windows.isEmpty || (hours.map(\.precipitation).max() ?? 0) >= 1 }
 
     var body: some View {
-        if worthCharting { chart } else {
-            Label("Sin horas de riesgo en el pronóstico de las próximas 24 h.", systemImage: "clock")
-                .font(.callout).foregroundStyle(.secondary).card()
+        let now = Date()
+        let outlook = Outlook(hours)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Pronóstico estimado · próximas 24 h").font(.caption).foregroundStyle(.secondary)
+            if let outlook {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(outlook.title(now: now)).font(.headline).fixedSize(horizontal: false, vertical: true)
+                    Text(outlook.detail(now: now)).font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                chart
+                legend
+            } else {
+                Text("Sin horas de riesgo").font(.headline)
+            }
+            if !totals.isEmpty { Text(totals).font(.caption).foregroundStyle(.secondary) }
         }
+        .card()
+        .help("Lo calcula Truenito con el pronóstico de Open-Meteo. No es una alerta oficial.")
     }
 
     private var chart: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Próximas 24 h").font(.headline)
-                Spacer()
-                Text(summary).font(.caption).foregroundStyle(.secondary)
-            }
-            Chart {
-                ForEach(windows, id: \.start) { w in
-                    RectangleMark(xStart: .value("Desde", w.start), xEnd: .value("Hasta", w.end))
-                        .foregroundStyle(level.tint.opacity(0.25))
-                }
-                ForEach(hours) { h in
-                    BarMark(x: .value("Hora", h.date, unit: .hour), y: .value("Lluvia (mm)", h.precipitation))
-                        .foregroundStyle(.blue)
-                }
-            }
-            .chartYScale(domain: 0...max(5, hours.map(\.precipitation).max() ?? 0))
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .hour, count: 6)) { value in
-                    AxisGridLine()
-                    if let date = value.as(Date.self) { AxisValueLabel(formatted(date, "H") + " h") }
-                }
-            }
-            .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) }
-            .frame(height: 90)
-            .accessibilityLabel("Lluvia por hora en las próximas 24 horas")
-
-            // Only the swatches carry colour; the words stay readable secondary text.
-            HStack(spacing: 12) {
-                swatch(.blue, "Lluvia (mm)")
-                swatch(level.tint.opacity(0.5), "Más cuidado")
-                Spacer(minLength: 0)
-                if let gust = hours.map(\.gust).max(), gust >= 40 {
-                    Label("Ráfagas \(Int(gust)) km/h", systemImage: "wind").fixedSize()
-                }
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+        Chart(hours) { h in
+            BarMark(x: .value("Hora", h.date, unit: .hour), y: .value("Riesgo", h.risk == .none ? 0.2 : Double(h.risk.rawValue)),
+                    width: .ratio(0.8))
+                .foregroundStyle(h.risk.tint)
+                .cornerRadius(2)
         }
-        .card()
+        .chartYScale(domain: 0...3)
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
+                if let date = value.as(Date.self) { AxisValueLabel(formatted(date, "H") + " h") }
+            }
+        }
+        .frame(height: 56)
+        .accessibilityHidden(true)          // the sentence above says it
     }
 
-    private func swatch(_ color: Color, _ text: String) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 9, height: 9)
-            Text(text)
+    private var legend: some View {
+        HStack(spacing: 8) {
+            ForEach([Risk.low, .moderate, .high], id: \.self) { risk in
+                HStack(spacing: 3) {
+                    RoundedRectangle(cornerRadius: 2).fill(risk.tint).frame(width: 8, height: 8)
+                    Text(risk.name.capitalized)
+                }
+            }
         }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
     }
 
-    private var summary: String {
-        guard let first = windows.first else { return "Sin horas de riesgo" }
-        return "Más cuidado de \(formatted(first.start, "H")) a \(formatted(first.end, "H")) h"
+    /// "Lluvia: 4 mm en total · Ráfagas de hasta 43 km/h", only what's worth mentioning.
+    private var totals: String {
+        let rain = hours.map(\.precipitation).reduce(0, +), gust = hours.map(\.gust).max() ?? 0
+        return [rain >= 1 ? "Lluvia: \(Int(rain.rounded())) mm en total" : nil,
+                gust >= 40 ? "Ráfagas de hasta \(Int(gust.rounded())) km/h" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+private extension Risk {
+    var tint: Color {
+        switch self {
+        case .none: .primary.opacity(0.12)
+        case .low: .blue.opacity(0.35)
+        case .moderate: .blue.opacity(0.7)
+        case .high: .indigo
+        }
     }
 }
 

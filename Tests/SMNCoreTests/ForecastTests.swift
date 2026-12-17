@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SMNCore
 
-@Suite("Risk windows")
+@Suite("Hourly forecast")
 struct ForecastTests {
     let forecast = try! JSONDecoder().decode(HourlyForecast.self, from: Data("""
     {"utc_offset_seconds":-10800,"hourly":{
@@ -12,30 +12,11 @@ struct ForecastTests {
     """.utf8))
     let from = ISO8601DateFormatter().date(from: "2026-11-16T14:30:00-03:00")!
 
-    @Test func groupsConsecutiveRiskyHoursAndMergesReasons() throws {
-        let w = riskWindows(forecast, from: from, to: from.addingTimeInterval(24 * 3600))
-        try #require(w.count == 2)
-        #expect(w[0].reasons == ["tormenta", "lluvia fuerte", "ráfagas"])
-        #expect(w[0].end.timeIntervalSince(w[0].start) == 2 * 3600)      // 15:00–17:00
-        #expect(w[1].reasons == ["lluvia fuerte"])
-    }
-
-    @Test func reportListsWindowsInLocalTime() {
-        let text = report(riskWindows(forecast, from: from, to: from.addingTimeInterval(24 * 3600)),
-                          timeZone: TimeZone(secondsFromGMT: -10800)!)
-        #expect(text.contains("15:00–17:00"))
-        #expect(text.contains("18:00–19:00"))
-    }
-
     @Test func pointsCoverTheWindowAndDefaultMissingValuesToZero() {
         let points = forecast.points(from: from, to: from.addingTimeInterval(24 * 3600))
         #expect(points.count == 6)                                    // 14:00 overlaps 14:30, so it's included
         #expect(points[1].risks == ["tormenta", "lluvia fuerte"])
         #expect(points[2].risks == ["ráfagas"])
         #expect(points[5].precipitation == 0 && points[5].risks.isEmpty)   // all-null hour
-    }
-
-    @Test func emptyReportStillSaysTheAlertIsOn() {
-        #expect(report([]).contains("la alerta sigue vigente"))
     }
 }

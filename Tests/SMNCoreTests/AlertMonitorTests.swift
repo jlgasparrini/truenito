@@ -199,7 +199,6 @@ struct CurrentWeatherMonitorTests {
         let m = AlertMonitor(http: http, store: MemoryStore(), defaults: freshDefaults())
         await m.check([rc])
         #expect(m.places.first?.current?.temperatureText == "21°")
-        #expect(m.places.first?.forecast == nil)         // hourly forecast only while an alert is in force
 
         await http.fail(CurrentWeather.url(for: riocuarto))
         await m.check([rc])

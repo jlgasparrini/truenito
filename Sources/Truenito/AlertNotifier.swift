@@ -64,7 +64,11 @@ final class AlertNotifier: NSObject, UNUserNotificationCenterDelegate {
         let minutes = max(1, Int(date.timeIntervalSinceNow / 60))
         send(id: "escalation-\(event)-\(level.rawValue)-\(Int(date.timeIntervalSince1970))",
              title: "\(level.emoji) \(event): pasa a \(level.name(feminine: true)) a las \(formatted(date, "HH:mm"))",
-             subtitle: city ?? "", body: "Faltan \(minutes) min. Prepará lo que necesites antes.")
+             subtitle: city ?? "", body: "Faltan \(minutes) min. \(advice(event: event))")
+    }
+
+    func postBriefing(_ briefing: Briefing) {
+        send(id: "briefing", title: briefing.title, subtitle: "", body: briefing.body, actions: false)
     }
 
     func postEnded(event: String, city: String?) {

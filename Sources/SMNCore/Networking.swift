@@ -64,7 +64,7 @@ public struct DiskCAPStore: CAPStore {
     }
 }
 
-public struct City: Codable, Equatable, Sendable {
+public struct City: Codable, Hashable, Sendable {
     public var name: String
     public var coordinate: Coordinate
     public init(name: String, coordinate: Coordinate) { self.name = name; self.coordinate = coordinate }

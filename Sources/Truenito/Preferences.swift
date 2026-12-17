@@ -12,6 +12,8 @@ enum Preferences {
         static let cities = "cities"
         static let appearance = "appearance"      // "system", "light" or "dark"
         static let showTemperature = "showTemperature"
+        static let briefing = "briefing"          // BriefingTime.rawValue
+        static let lastBriefing = "lastBriefing"
     }
 
     private static var defaults: UserDefaults { .standard }
@@ -23,7 +25,8 @@ enum Preferences {
             defaults.removeObject(forKey: "soundOff")
         }
         defaults.register(defaults: [Key.soundEnabled: true, Key.repeatUntilSeen: true, Key.quietYellowAtNight: false,
-                                      Key.minimumLevel: AlertLevel.yellow.rawValue, Key.showTemperature: true])
+                                      Key.minimumLevel: AlertLevel.yellow.rawValue, Key.showTemperature: true,
+                                      Key.briefing: BriefingTime.morning.rawValue])
     }
 
     /// The user's cities, in the order they added them. 1.x stored a single city in separate keys.
@@ -44,6 +47,15 @@ enum Preferences {
     static var showTemperature: Bool {
         get { defaults.bool(forKey: Key.showTemperature) }
         set { defaults.set(newValue, forKey: Key.showTemperature) }
+    }
+
+    static var briefingTime: BriefingTime {
+        BriefingTime(rawValue: defaults.string(forKey: Key.briefing) ?? "") ?? .off
+    }
+
+    static var lastBriefing: Date? {
+        get { defaults.object(forKey: Key.lastBriefing) as? Date }
+        set { defaults.set(newValue, forKey: Key.lastBriefing) }
     }
 
     /// Panel and Settings follow macOS unless the user fixed light or dark.

@@ -23,6 +23,7 @@ Run `swift test` after any change to `Sources/SMNCore`. After a UI change, build
 
 - **Low resource use is a feature.** The app runs all day: no timers faster than needed, no work while the panel is closed, cache formatters, never poll the SMN more than every 5 min. The SMN allows 180 XML downloads per 10 min per IP; keep `maxDownloadsPerCheck` under that.
 - **An alert must never be lost because of something else.** Weather and forecast failures are swallowed; only the SMN feed can fail a check.
+- **SMN files lie about the time.** They write UTC hours with a "-03:00" offset; `CAPParser` corrects it. Check any time change against smn.gob.ar.
 - No new dependencies. Sparkle (updates) is the only one.
 - Swift 6 strict concurrency; UI code is `@MainActor`.
 - UI text is Argentine Spanish (voseo: "elegí", "tocá"). Code, comments and commit messages are English.
