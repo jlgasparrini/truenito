@@ -47,6 +47,7 @@ final class AppModel: ObservableObject {
     var onSilence: () -> Void = {}
     /// Opens the Settings window.
     var onOpenSettings: () -> Void = {}
+    var onOpenSatellite: () -> Void = {}
 
     #if DEV_TOOLS
     @Published private(set) var demo: (alerts: [CAPAlert], hours: [HourPoint], otherCity: Bool)?

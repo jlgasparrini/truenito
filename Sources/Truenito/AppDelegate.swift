@@ -9,6 +9,7 @@ let log = Logger(subsystem: "io.github.jlgasparrini.truenito", category: "app")
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model = AppModel()
     private lazy var statusItem = StatusItemController(model: model)
+    private let satellite = SatelliteWindowController()
     private lazy var settings = SettingsWindowController(model: model)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -23,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onOpenPanel = { [unowned self] in statusItem.showPopover() }
         model.onSilence = { [unowned self] in statusItem.stopAlarm() }
         model.onOpenSettings = { [unowned self] in settings.show() }
+        model.onOpenSatellite = { [unowned self] in satellite.show(model.cities) }
         _ = statusItem
         model.start()
     }

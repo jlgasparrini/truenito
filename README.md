@@ -21,6 +21,7 @@ Necesita macOS 13 o superior. Funciona en Mac con Intel y con Apple silicon.
 - **Aviso anticipado:** si el pronóstico marca riesgo moderado o alto, te lo dice a las 8 h o la noche anterior, aunque el SMN no haya emitido una alerta. Se puede apagar.
 - **Notificación** que dice cuándo es más probable y qué hacer, con dos botones: **Ver detalles** abre el panel y **Silenciar** corta el parpadeo y el sonido.
 - **Próximos días:** el riesgo, la lluvia y la temperatura de cada día, y cuántos modelos del clima coinciden.
+- **Satélite y rayos:** una ventana con la imagen del satélite GOES-19 alrededor de tu ciudad, los rayos detectados y la última hora animada.
 - **Ajustes:** varias ciudades y por cuáles avisar, desde qué nivel, sonido, horario de silencio para las amarillas, temperatura en la barra, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas.
 
 ## Privacidad y consumo
@@ -29,6 +30,7 @@ La app no tiene cuentas, publicidad ni analíticas. Solo se conecta con:
 
 - **SMN** (`ssl.smn.gob.ar`): el feed de alertas, cada 5 minutos.
 - **Open-Meteo** (`open-meteo.com`): el clima cada 15 minutos, el pronóstico por hora cada 3 horas (cada 15 minutos mientras hay una alerta), la comparación entre modelos cada 3 horas, y la búsqueda de ciudades. Recibe las coordenadas de tus ciudades.
+- **NOAA** (`cdn.star.nesdis.noaa.gov`): la imagen del satélite, solo con la ventana "Satélite y rayos" abierta. Son unos 6 MB cada 10 minutos, y unos 11 MB más si pedís la última hora. No recibe tus ciudades: baja la imagen de toda la región y la recorta en tu Mac.
 - **GitHub**: una vez por día, para ver si hay una versión nueva (se puede apagar).
 
 Usa unos 35 MB de memoria y casi nada de CPU. Los archivos de alertas se guardan en `~/Library/Application Support/Truenito` (menos de 1 MB) para no volver a bajarlos.
@@ -76,6 +78,7 @@ Las copias instaladas leen `appcast.xml` de la última release. Si se pierde la 
 ## Créditos y licencia
 
 - Alertas: [Servicio Meteorológico Nacional](https://www.smn.gob.ar).
+- Satélite y rayos: [NOAA/NESDIS/STAR](https://www.star.nesdis.noaa.gov/goes/), satélite GOES-19.
 - Clima, pronóstico y búsqueda de ciudades: [Open-Meteo](https://open-meteo.com), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Actualizaciones: [Sparkle](https://sparkle-project.org) (MIT).
 

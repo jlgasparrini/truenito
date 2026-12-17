@@ -20,6 +20,14 @@ enum Snapshots {
         }
         render(DaysCard(places: model.places, expanded: true).frame(width: 312).padding(14)
             .environment(\.locale, Locale(identifier: "es_AR")), to: dir, name: "days")
+        // The only snapshot that needs the network: a real picture with the marks on top.
+        let cities = [City(name: "Ciudad de Río Cuarto, Provincia de Córdoba", coordinate: Coordinate(lat: -33.13, lon: -64.35)),
+                      City(name: "Córdoba, Provincia de Córdoba", coordinate: Coordinate(lat: -31.42, lon: -64.18))]
+        let satellite = SatelliteModel()
+        Task { await satellite.load(Satellite.Crop(around: cities[0].coordinate)) }
+        let limit = Date().addingTimeInterval(40)
+        while satellite.latest == nil, !satellite.failed, limit > .now { RunLoop.main.run(until: Date().addingTimeInterval(0.2)) }
+        render(SatelliteView(cities: cities, model: satellite), to: dir, name: "satellite")
         for tab in SettingsView.Tab.allCases {
             render(SettingsView(tab: tab).environmentObject(model), to: dir, name: "settings-\(tab)")
         }

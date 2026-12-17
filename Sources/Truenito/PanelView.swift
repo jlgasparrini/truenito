@@ -67,6 +67,18 @@ struct PanelView: View {
                 }
                 let withDays = places.filter { ($0.forecast?.days.count ?? 0) > 1 }
                 if !withDays.isEmpty { DaysCard(places: withDays) }
+                Button { model.onOpenSatellite() } label: {
+                    HStack {
+                        Label("Satélite y rayos", systemImage: "bolt.fill")
+                        Spacer()
+                        Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
+                    }
+                    .font(.callout)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .card()
+                .help("Abre la última imagen del satélite alrededor de tu ciudad")
             }
         }
     }
