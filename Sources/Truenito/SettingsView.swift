@@ -292,6 +292,8 @@ final class SettingsWindowController {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
+
+    func close() { window?.close() }
 }
 
 /// Resizes the window to the selected tab, keeping its top edge in place, as System Settings-style panes do.
