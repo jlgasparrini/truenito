@@ -57,6 +57,7 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: 100)          // a form measured at zero height has no rows and would stay there
         .environment(\.locale, Locale(identifier: "es_AR"))
     }
 
@@ -126,16 +127,15 @@ struct SettingsView: View {
                 Text("En ese horario solo parpadean. Las naranjas y rojas suenan siempre.")
             }
             .disabled(!soundEnabled)
-            if quietYellowAtNight {
-                LabeledContent("Horario") {
-                    HStack {
-                        hourPicker("Desde", $nightStart)
-                        Text("a")
-                        hourPicker("Hasta", $nightEnd)
-                    }
+            // Always there: a row that comes and goes resizes the window, which once left it collapsed.
+            LabeledContent("Horario") {
+                HStack {
+                    hourPicker("Desde", $nightStart)
+                    Text("a")
+                    hourPicker("Hasta", $nightEnd)
                 }
-                .disabled(!soundEnabled)
             }
+            .disabled(!soundEnabled || !quietYellowAtNight)
         }
         Section {
             Picker(selection: $briefing) {

@@ -74,10 +74,10 @@ struct PanelView: View {
                         Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
                     }
                     .font(.callout)
+                    .card()
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .card()
                 .help("Abre la última imagen del satélite alrededor de tu ciudad")
             }
         }
@@ -504,6 +504,7 @@ private struct Advice: View {
             }
             .padding(.top, 4)
         }
+        .disclosureGroupStyle(RowDisclosure())
         .font(.callout)
         .card()
     }
@@ -638,6 +639,7 @@ struct DaysCard: View {
             }
             .padding(.top, 6)
         }
+        .disclosureGroupStyle(RowDisclosure())
         .font(.callout)
         .card()
     }
@@ -699,6 +701,33 @@ private extension Risk {
         case .low: .blue.opacity(0.35)
         case .moderate: .blue.opacity(0.7)
         case .high: .indigo
+        }
+    }
+}
+
+/// Opens by clicking anywhere on the row; the system style only reacts to its small arrow.
+private struct RowDisclosure: DisclosureGroupStyle {
+    private static let margin: CGFloat = 10          // same as the card padding, so its edges count too
+
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button { configuration.isExpanded.toggle() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
+                        .frame(width: 10)
+                        .accessibilityHidden(true)
+                    configuration.label
+                    Spacer(minLength: 0)
+                }
+                .padding(Self.margin)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(-Self.margin)
+            .accessibilityValue(configuration.isExpanded ? "abierto" : "cerrado")
+            if configuration.isExpanded { configuration.content }
         }
     }
 }
