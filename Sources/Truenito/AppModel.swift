@@ -9,6 +9,8 @@ struct PlaceStatus: Identifiable {
     let alerts: [CAPAlert]
     /// Next 24 h of the hourly forecast.
     let hours: [HourPoint]
+    var forecast: HourlyForecast?
+    var models: ModelRuns?
     let current: CurrentWeather?
     var id: String { city.id }
 }
@@ -29,6 +31,8 @@ final class AppModel: ObservableObject {
                                                             userDriverDelegate: nil).updater
     #endif
     @Published private(set) var cities: [City] = Preferences.cities
+    /// Cities shown in the panel but left out of notifications, sound and blinking.
+    @Published private(set) var mutedCities = Preferences.mutedCities
     @Published private(set) var notificationsAllowed = true
     /// Temperature of the first city next to the menu bar icon.
     @Published var showTemperature = Preferences.showTemperature {
@@ -67,7 +71,8 @@ final class AppModel: ObservableObject {
             let other = City(name: "Mendoza, Mendoza", coordinate: Coordinate(lat: -32.89, lon: -68.83))
             let stormy = CurrentWeather(temperature: 23.4, weatherCode: demo.alerts.isEmpty ? 1 : 95, isDay: true,
                                         todayMax: 29, todayMin: 16)
-            return [PlaceStatus(city: city, alerts: demo.alerts, hours: demo.hours, current: stormy)]
+            return [PlaceStatus(city: city, alerts: demo.alerts, hours: demo.hours, forecast: DemoState.week(now: Date()),
+                                models: DemoState.models(now: Date()), current: stormy)]
                 + (demo.otherCity ? [PlaceStatus(city: other, alerts: [], hours: [],
                                                  current: CurrentWeather(temperature: 31, weatherCode: 0, isDay: true,
                                                                          todayMax: 34, todayMin: 18))] : [])
@@ -77,7 +82,7 @@ final class AppModel: ObservableObject {
         return monitor.places.map {
             PlaceStatus(city: $0.city, alerts: $0.alerts,
                         hours: $0.forecast?.points(from: now, to: now.addingTimeInterval(24 * 3600)) ?? [],
-                        current: $0.current)
+                        forecast: $0.forecast, models: $0.models, current: $0.current)
         }
     }
 
@@ -129,8 +134,14 @@ final class AppModel: ObservableObject {
 
     func removeCity(_ city: City) {
         cities.removeAll { $0 == city }
+        setMuted(false, city)
         Preferences.cities = cities
         Task { await refresh() }
+    }
+
+    func setMuted(_ muted: Bool, _ city: City) {
+        if muted { mutedCities.insert(city.id) } else { mutedCities.remove(city.id) }
+        Preferences.mutedCities = mutedCities
     }
 
     func openNotificationSettings() { notifier.openNotificationSettings() }
@@ -144,7 +155,7 @@ final class AppModel: ObservableObject {
 
     private func announce(_ notices: [Notice]) {
         let policy = Preferences.alarmPolicy
-        let wanted = notices.filter { policy.announces($0.level) }
+        let wanted = notices.filter { policy.announces($0.level) && !mutedCities.contains($0.city.id) }
         let named = cities.count > 1                 // with one city there's no need to say which
         for notice in wanted {
             switch notice {
@@ -169,7 +180,7 @@ final class AppModel: ObservableObject {
     /// The quiet heads-up about a risky day: a banner, without blinking or sound.
     private func sendBriefing() {
         let now = Date()
-        guard let b = briefing(monitor.places, time: Preferences.briefingTime, now: now, lastSent: Preferences.lastBriefing)
+        guard let b = briefing(monitor.places.filter { !mutedCities.contains($0.city.id) }, time: Preferences.briefingTime, now: now, lastSent: Preferences.lastBriefing)
         else { return }
         Preferences.lastBriefing = now
         notifier.postBriefing(b)

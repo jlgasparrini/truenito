@@ -10,6 +10,9 @@ enum Preferences {
         static let quietYellowAtNight = "quietYellowAtNight"
         static let minimumLevel = "minimumLevel"
         static let cities = "cities"
+        static let mutedCities = "mutedCities"    // [City.id]
+        static let nightStart = "nightStartHour"
+        static let nightEnd = "nightEndHour"
         static let appearance = "appearance"      // "system", "light" or "dark"
         static let showTemperature = "showTemperature"
         static let briefing = "briefing"          // BriefingTime.rawValue
@@ -26,7 +29,8 @@ enum Preferences {
         }
         defaults.register(defaults: [Key.soundEnabled: true, Key.repeatUntilSeen: true, Key.quietYellowAtNight: false,
                                       Key.minimumLevel: AlertLevel.yellow.rawValue, Key.showTemperature: true,
-                                      Key.briefing: BriefingTime.morning.rawValue])
+                                      Key.briefing: BriefingTime.morning.rawValue,
+                                      Key.nightStart: 23, Key.nightEnd: 7])
     }
 
     /// The user's cities, in the order they added them. 1.x stored a single city in separate keys.
@@ -47,6 +51,11 @@ enum Preferences {
     static var showTemperature: Bool {
         get { defaults.bool(forKey: Key.showTemperature) }
         set { defaults.set(newValue, forKey: Key.showTemperature) }
+    }
+
+    static var mutedCities: Set<String> {
+        get { Set(defaults.stringArray(forKey: Key.mutedCities) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Key.mutedCities) }
     }
 
     static var briefingTime: BriefingTime {
@@ -71,6 +80,8 @@ enum Preferences {
         AlarmPolicy(soundEnabled: defaults.bool(forKey: Key.soundEnabled),
                     repeatUntilSeen: defaults.bool(forKey: Key.repeatUntilSeen),
                     quietYellowAtNight: defaults.bool(forKey: Key.quietYellowAtNight),
-                    minimumLevel: AlertLevel(rawValue: defaults.integer(forKey: Key.minimumLevel)) ?? .yellow)
+                    minimumLevel: AlertLevel(rawValue: defaults.integer(forKey: Key.minimumLevel)) ?? .yellow,
+                    nightStartHour: defaults.integer(forKey: Key.nightStart),
+                    nightEndHour: defaults.integer(forKey: Key.nightEnd))
     }
 }

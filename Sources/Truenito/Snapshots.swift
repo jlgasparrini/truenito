@@ -18,6 +18,8 @@ enum Snapshots {
             model.runDemo(state, announce: false)
             render(PanelView().environmentObject(model), to: dir, name: "panel-\(n)")
         }
+        render(DaysCard(places: model.places, expanded: true).frame(width: 312).padding(14)
+            .environment(\.locale, Locale(identifier: "es_AR")), to: dir, name: "days")
         for tab in SettingsView.Tab.allCases {
             render(SettingsView(tab: tab).environmentObject(model), to: dir, name: "settings-\(tab)")
         }

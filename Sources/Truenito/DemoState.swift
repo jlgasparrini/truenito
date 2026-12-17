@@ -93,5 +93,27 @@ struct DemoState {
                       snowfall: event.uppercased().contains("NEV") && mm > 0 ? 1 : 0)
         }
     }
+
+    /// Seven days with a calm one, a wet one and storms at different distances.
+    static func week(now: Date) -> HourlyForecast {
+        let midnight = Calendar.current.startOfDay(for: now)
+        let codes = [95, 95, 3, 61, 95, 99, 0]
+        let hours = (0..<7 * 24).map { i in
+            let (day, hour) = (i / 24, i % 24), stormy = codes[day] >= 95 && (16..<19).contains(hour)
+            return HourPoint(date: midnight.addingTimeInterval(Double(i) * 3600),
+                             precipitation: stormy ? (day == 5 ? 9 : 2) : codes[day] == 61 && hour < 8 ? 0.6 : 0,
+                             gust: 20, weatherCode: stormy ? codes[day] : 1, snowfall: 0)
+        }
+        let days = codes.enumerated().map { i, code in
+            DayForecast(date: midnight.addingTimeInterval(Double(i) * 24 * 3600), weatherCode: code, max: Double(29 + i % 3), min: Double(18 + i % 4))
+        }
+        return HourlyForecast(hours: hours, days: days)
+    }
+
+    static func models(now: Date) -> ModelRuns {
+        let hours = week(now: now).hours
+        let calm = hours.map { HourPoint(date: $0.date, precipitation: 0, gust: 10, weatherCode: 1, snowfall: 0) }
+        return ModelRuns(runs: [hours, calm, hours])
+    }
 }
 #endif

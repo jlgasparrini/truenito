@@ -20,14 +20,15 @@ Necesita macOS 13 o superior. Funciona en Mac con Intel y con Apple silicon.
 - **Panel:** el clima de ahora (tocalo y se abre la app Tiempo de Apple), una tarjeta por fenómeno con sus tramos en una barra de colores y los milímetros, ráfagas y granizo que anuncia el SMN, las recomendaciones, y el riesgo de las próximas 24 h en una frase ("Riesgo moderado de tormenta desde las 14 h") con una barra por hora.
 - **Aviso anticipado:** si el pronóstico marca riesgo moderado o alto, te lo dice a las 8 h o la noche anterior, aunque el SMN no haya emitido una alerta. Se puede apagar.
 - **Notificación** que dice cuándo es más probable y qué hacer, con dos botones: **Ver detalles** abre el panel y **Silenciar** corta el parpadeo y el sonido.
-- **Ajustes:** varias ciudades, desde qué nivel avisar, sonido, silencio de las amarillas a la noche, temperatura en la barra, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas.
+- **Próximos días:** el riesgo, la lluvia y la temperatura de cada día, y cuántos modelos del clima coinciden.
+- **Ajustes:** varias ciudades y por cuáles avisar, desde qué nivel, sonido, horario de silencio para las amarillas, temperatura en la barra, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas.
 
 ## Privacidad y consumo
 
 La app no tiene cuentas, publicidad ni analíticas. Solo se conecta con:
 
 - **SMN** (`ssl.smn.gob.ar`): el feed de alertas, cada 5 minutos.
-- **Open-Meteo** (`open-meteo.com`): el clima cada 15 minutos, el pronóstico por hora cada 3 horas (cada 15 minutos mientras hay una alerta), y la búsqueda de ciudades. Recibe las coordenadas de tus ciudades.
+- **Open-Meteo** (`open-meteo.com`): el clima cada 15 minutos, el pronóstico por hora cada 3 horas (cada 15 minutos mientras hay una alerta), la comparación entre modelos cada 3 horas, y la búsqueda de ciudades. Recibe las coordenadas de tus ciudades.
 - **GitHub**: una vez por día, para ver si hay una versión nueva (se puede apagar).
 
 Usa unos 35 MB de memoria y casi nada de CPU. Los archivos de alertas se guardan en `~/Library/Application Support/Truenito` (menos de 1 MB) para no volver a bajarlos.
@@ -38,6 +39,7 @@ Usa unos 35 MB de memoria y casi nada de CPU. Los archivos de alertas se guardan
 - **Límite del SMN:** permite 180 descargas de XML cada 10 minutos. La app baja como máximo 80 por consulta, primero los avisos a corto plazo y después los de tu región, así que la primera carga completa puede tardar unos 10 minutos.
 - **Sin avisos repetidos:** el SMN reemite cada alerta con un identificador nuevo en cada actualización, así que la app recuerda qué fenómeno y qué nivel ya te avisó.
 - **Riesgo por hora:** es una estimación propia sobre el pronóstico de Open-Meteo, no una alerta oficial. Bajo: lluvia de 2 mm/h, ráfagas de 50 km/h o nieve. Moderado: tormenta (códigos WMO 95–99), 7 mm/h, 65 km/h o 1 cm/h de nieve. Alto: 15 mm/h, 90 km/h, 3 cm/h o una tormenta que además trae lluvia o viento moderados.
+- **Coincidencia entre modelos:** compara ese pronóstico con los modelos GFS, ECMWF e ICON. Un modelo coincide si marca algún riesgo hasta 3 horas antes o después.
 
 ## Desarrollo
 

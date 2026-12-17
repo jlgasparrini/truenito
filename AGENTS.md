@@ -33,4 +33,4 @@ Run `swift test` after any change to `Sources/SMNCore`. After a UI change, build
 
 ## Releasing
 
-`./build-app.sh X.Y.Z` (no `--dev`) signs the zip and writes `build/appcast.xml` with the EdDSA key in the maintainer's Keychain. Only the maintainer can publish releases.
+Write `RELEASE_NOTES.md` first (Sparkle shows it, and the GitHub release reuses it without its first line). `./build-app.sh X.Y.Z` (no `--dev`) signs the zip and writes `build/appcast.xml` with the EdDSA key in the maintainer's Keychain. Only the maintainer can publish releases.

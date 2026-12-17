@@ -102,4 +102,11 @@ struct AlarmPolicyTests {
         #expect((p.reaction(to: .yellow, at: at(hour), calendar: calendar) == .blinkOnly) == quiet)
         #expect(p.reaction(to: .orange, at: at(hour), calendar: calendar) == .sound(repeating: true))   // never quiet
     }
+
+    @Test func quietHoursCanBeChosen() {
+        let nap = AlarmPolicy(quietYellowAtNight: true, nightStartHour: 1, nightEndHour: 9)      // same day
+        #expect([0, 1, 8, 9].map { nap.isNight(at($0), calendar: calendar) } == [false, true, true, false])
+        let none = AlarmPolicy(quietYellowAtNight: true, nightStartHour: 7, nightEndHour: 7)
+        #expect(!(0..<24).contains { none.isNight(at($0), calendar: calendar) })
+    }
 }

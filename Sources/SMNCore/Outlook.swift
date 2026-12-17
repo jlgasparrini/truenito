@@ -57,6 +57,12 @@ public struct Outlook: Equatable, Sendable {
         return name + (isTomorrow(start, now, calendar) ? " mañana" : "") + " desde \(clock(start, calendar))"
     }
 
+    /// "De 14 a 16 h", for a row that already names the day.
+    public func hoursOfDay(calendar: Calendar = .current) -> String {
+        let text = hoursText(from: start, to: end, now: start, calendar: calendar)
+        return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
     /// "de 14 a 16 h", "mañana de 11 a 13 h".
     public func hours(now: Date, calendar: Calendar = .current) -> String {
         hoursText(from: max(start, now), to: end, now: now, calendar: calendar)
@@ -135,10 +141,10 @@ public func briefing(_ places: [Place], time: BriefingTime, now: Date, lastSent:
     default: return nil
     }
     if let lastSent, calendar.isDate(lastSent, inSameDayAs: now) { return nil }
-    let risky = places.compactMap { place -> (name: String, outlook: Outlook)? in
+    let risky = places.compactMap { place -> (name: String, outlook: Outlook, models: Agreement?)? in
         guard let o = place.forecast.flatMap({ Outlook($0.points(from: range.from, to: range.to)) }), o.risk >= .moderate
         else { return nil }
-        return (place.city.name, o)
+        return (place.city.name, o, place.models?.agreement(with: o))
     }
     guard let worst = risky.max(by: { $0.outlook.risk < $1.outlook.risk })?.outlook else { return nil }
     let day = time == .morning ? "Hoy" : "Mañana"
@@ -147,8 +153,9 @@ public func briefing(_ places: [Place], time: BriefingTime, now: Date, lastSent:
         let reason = item.outlook.reason == worst.reason ? "" : "\(item.outlook.reason), "
         return places.count > 1 ? "\(shortName(item.name)): \(reason)\(h)" : h.prefix(1).uppercased() + h.dropFirst()
     }
+    let models = risky.count == 1 ? risky[0].models.map { " \($0.text)." } ?? "" : ""
     return Briefing(title: "\(day) hay riesgo \(worst.risk.name) de \(worst.reason)",
-                    body: lines.joined(separator: " · ") + ". Puede adelantarse; si el SMN emite una alerta, te aviso.")
+                    body: lines.joined(separator: " · ") + "." + models + " Puede adelantarse; si el SMN emite una alerta, te aviso.")
 }
 
 /// "Ciudad de Río Cuarto, Provincia de Córdoba" -> "Río Cuarto".

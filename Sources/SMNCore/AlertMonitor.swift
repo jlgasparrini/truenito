@@ -27,6 +27,8 @@ public final class AlertMonitor: ObservableObject {
     /// Without an alert the hourly forecast only feeds the risk line and the advance notice.
     static let calmForecastInterval: TimeInterval = 3 * 3600
     private var forecastFetchedAt: [City: Date] = [:]
+    /// Global models run every 6 h or so; they only add confidence, so 3 h is always enough.
+    private var modelsFetchedAt: [City: Date] = [:]
     /// True while a check runs; the panel shows a spinner instead of the refresh button.
     @Published public private(set) var isChecking = false
 
@@ -70,22 +72,31 @@ public final class AlertMonitor: ObservableObject {
             if let region = found.lazy.flatMap(\.alerts).compactMap({ $0.url.flatMap(capRegion) }).first {
                 defaults.set(region, forKey: Key.region)
             }
-            // Weather only enriches the panel: a failure must never hold back an SMN alert.
+            // Weather only enriches the panel: a failure must never hold back an SMN alert, and neither should
+            // a slow server, so everything is asked at once (one timeout at most, not one per request).
             let weatherDue = weatherFetchedAt.map { current.timeIntervalSince($0) >= Self.weatherInterval } ?? true
-            for i in found.indices {
-                let c = found[i].city.coordinate
-                let before = places.first { $0.city == found[i].city }
-                found[i].current = before?.current
-                if weatherDue || found[i].current == nil,
-                   let fresh = try? JSONDecoder().decode(CurrentWeather.self, from: await http.data(from: CurrentWeather.url(for: c))) {
-                    found[i].current = fresh                  // on a failure the last reading stays
+            let http = self.http
+            await withTaskGroup(of: (Int, CurrentWeather?, HourlyForecast?, ModelRuns?).self) { group in
+                for i in found.indices {
+                    let city = found[i].city, c = city.coordinate
+                    let before = places.first { $0.city == city }
+                    (found[i].current, found[i].forecast, found[i].models) = (before?.current, before?.forecast, before?.models)
+                    func age(_ date: Date?) -> TimeInterval { date.map { current.timeIntervalSince($0) } ?? .infinity }
+                    let currentDue = weatherDue || before?.current == nil
+                    let forecastDue = age(forecastFetchedAt[city])
+                        >= (found[i].alerts.isEmpty ? Self.calmForecastInterval : Self.weatherInterval)
+                    let modelsDue = age(modelsFetchedAt[city]) >= Self.calmForecastInterval
+                    group.addTask {
+                        async let weather: CurrentWeather? = currentDue ? fetch(CurrentWeather.url(for: c), http) : nil
+                        async let forecast: HourlyForecast? = forecastDue ? fetch(HourlyForecast.url(for: c), http) : nil
+                        async let models: ModelRuns? = modelsDue ? fetch(ModelRuns.url(for: c), http) : nil
+                        return await (i, weather, forecast, models)
+                    }
                 }
-                found[i].forecast = before?.forecast
-                let age = forecastFetchedAt[found[i].city].map { current.timeIntervalSince($0) } ?? .infinity
-                if age >= (found[i].alerts.isEmpty ? Self.calmForecastInterval : Self.weatherInterval),
-                   let fresh = try? JSONDecoder().decode(HourlyForecast.self, from: await http.data(from: HourlyForecast.url(for: c))) {
-                    found[i].forecast = fresh
-                    forecastFetchedAt[found[i].city] = current
+                for await (i, weather, forecast, models) in group {       // on a failure the last reading stays
+                    if let weather { found[i].current = weather }
+                    if let forecast { (found[i].forecast, forecastFetchedAt[found[i].city]) = (forecast, current) }
+                    if let models { (found[i].models, modelsFetchedAt[found[i].city]) = (models, current) }
                 }
             }
             if weatherDue { weatherFetchedAt = current }
@@ -143,4 +154,9 @@ public final class AlertMonitor: ObservableObject {
         defaults.set(Array(state.escalations), forKey: Key.escalations)
         return notices
     }
+}
+
+private func fetch<T: Decodable & Sendable>(_ url: URL, _ http: any HTTPClient) async -> T? {
+    guard let data = try? await http.data(from: url) else { return nil }
+    return try? JSONDecoder().decode(T.self, from: data)
 }

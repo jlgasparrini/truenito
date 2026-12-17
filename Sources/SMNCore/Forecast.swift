@@ -4,12 +4,17 @@ import Foundation
 public struct HourlyForecast: Decodable, Sendable {
     public let hours: [HourPoint]
 
-    init(hours: [HourPoint]) { self.hours = hours }
+    public let days: [DayForecast]
+
+    public init(hours: [HourPoint], days: [DayForecast] = []) {
+        self.hours = hours
+        self.days = days
+    }
 
     public static func url(for c: Coordinate) -> URL {
         URL(string: "https://api.open-meteo.com/v1/forecast?latitude=\(c.lat)&longitude=\(c.lon)"
             + "&hourly=precipitation,wind_gusts_10m,weather_code,snowfall"
-            + "&timezone=auto&forecast_days=3")!
+            + "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7")!
     }
 
     private struct Raw: Decodable {
@@ -20,25 +25,35 @@ public struct HourlyForecast: Decodable, Sendable {
             let weather_code: [Int?]
             let snowfall: [Double?]
         }
+        struct Daily: Decodable {
+            let time: [String]
+            let weather_code: [Int?]
+            let temperature_2m_max: [Double?]
+            let temperature_2m_min: [Double?]
+        }
         let hourly: Hourly
+        let daily: Daily?
         let utc_offset_seconds: Int
     }
 
     /// Missing values count as zero.
     public init(from decoder: Decoder) throws {
         let raw = try Raw(from: decoder)
-        let fmt = DateFormatter()
-        fmt.dateFormat = "yyyy-MM-dd'T'HH:mm"
-        fmt.locale = Locale(identifier: "en_US_POSIX")
-        fmt.timeZone = TimeZone(secondsFromGMT: raw.utc_offset_seconds)
         let h = raw.hourly
+        let dates = openMeteoDates(h.time, format: "yyyy-MM-dd'T'HH:mm", offset: raw.utc_offset_seconds)
         hours = h.time.indices.compactMap { i in
-            guard let t = fmt.date(from: h.time[i]) else { return nil }
+            guard let t = dates[i] else { return nil }
             return HourPoint(date: t,
                              precipitation: (h.precipitation[safe: i] ?? nil) ?? 0,
                              gust: (h.wind_gusts_10m[safe: i] ?? nil) ?? 0,
                              weatherCode: h.weather_code[safe: i] ?? nil,
                              snowfall: (h.snowfall[safe: i] ?? nil) ?? 0)
+        }
+        let dayDates = openMeteoDates(raw.daily?.time ?? [], format: "yyyy-MM-dd", offset: raw.utc_offset_seconds)
+        days = dayDates.indices.compactMap { i in
+            guard let d = raw.daily, let date = dayDates[i] else { return nil }
+            return DayForecast(date: date, weatherCode: d.weather_code[safe: i] ?? nil,
+                               max: d.temperature_2m_max[safe: i] ?? nil, min: d.temperature_2m_min[safe: i] ?? nil)
         }
     }
 }

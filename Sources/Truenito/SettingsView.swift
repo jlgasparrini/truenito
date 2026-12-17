@@ -32,6 +32,8 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.soundEnabled) private var soundEnabled = true
     @AppStorage(Preferences.Key.repeatUntilSeen) private var repeatUntilSeen = true
     @AppStorage(Preferences.Key.quietYellowAtNight) private var quietYellowAtNight = false
+    @AppStorage(Preferences.Key.nightStart) private var nightStart = 23
+    @AppStorage(Preferences.Key.nightEnd) private var nightEnd = 7
     @AppStorage(Preferences.Key.appearance) private var appearance = "system"
     @AppStorage(Preferences.Key.minimumLevel) private var minimumLevel = AlertLevel.yellow.rawValue
     @AppStorage(Preferences.Key.briefing) private var briefing = BriefingTime.morning.rawValue
@@ -64,6 +66,13 @@ struct SettingsView: View {
                 HStack {
                     Label(city.name, systemImage: "mappin")
                     Spacer()
+                    let muted = model.mutedCities.contains(city.id)
+                    Button { model.setMuted(!muted, city) } label: { Image(systemName: muted ? "bell.slash" : "bell.fill") }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(muted ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
+                        .help(muted ? "No te avisa por \(city.name). Tocá para activar" : "Te avisa por \(city.name). Tocá para silenciar")
+                        .accessibilityLabel("Avisos de \(city.name)")
+                        .accessibilityValue(muted ? "apagados" : "activados")
                     Button { model.removeCity(city) } label: { Image(systemName: "minus.circle.fill") }
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
@@ -92,7 +101,7 @@ struct SettingsView: View {
 
         } footer: {
             if model.cities.count > 1 {
-                Text("Te avisa por cualquiera de ellas y te dice cuál.")
+                Text("Te avisa por las que tienen la campana activada y te dice cuál.")
             }
         }
         .task(id: query) { await search() }
@@ -114,9 +123,19 @@ struct SettingsView: View {
                 .disabled(!soundEnabled)
             Toggle(isOn: $quietYellowAtNight) {
                 Text("Silenciar alertas amarillas de noche")
-                Text("De 23 a 7 h solo parpadean. Las naranjas y rojas suenan siempre.")
+                Text("En ese horario solo parpadean. Las naranjas y rojas suenan siempre.")
             }
             .disabled(!soundEnabled)
+            if quietYellowAtNight {
+                LabeledContent("Horario") {
+                    HStack {
+                        hourPicker("Desde", $nightStart)
+                        Text("a")
+                        hourPicker("Hasta", $nightEnd)
+                    }
+                }
+                .disabled(!soundEnabled)
+            }
         }
         Section {
             Picker(selection: $briefing) {
@@ -128,6 +147,14 @@ struct SettingsView: View {
                 Text("Según el pronóstico, aunque el SMN no haya emitido una alerta. No suena.")
             }
         }
+    }
+
+    private func hourPicker(_ title: String, _ hour: Binding<Int>) -> some View {
+        Picker(title, selection: hour) {
+            ForEach(0..<24, id: \.self) { Text("\($0) h").tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
     }
 
     @ViewBuilder private var general: some View {
@@ -173,9 +200,32 @@ struct SettingsView: View {
             LabeledContent("Alertas") { Link("Servicio Meteorológico Nacional", destination: URL(string: "https://www.smn.gob.ar")!) }
             LabeledContent("Clima y búsqueda") { Link("Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com")!) }
             LabeledContent("Código abierto") { Link("GitHub", destination: URL(string: "https://github.com/jlgasparrini/truenito")!) }
+            LabeledContent("Novedades") { Link("Qué cambió en cada versión", destination: URL(string: "https://github.com/jlgasparrini/truenito/releases")!) }
+            LabeledContent {
+                Link("Reportar…", destination: Self.reportURL)
+            } label: {
+                Text("¿Algo anda mal?")
+                Text("Abre GitHub con las versiones de Truenito y de macOS ya cargadas. Tus ciudades no se incluyen.")
+            }
         } footer: {
             Text("App no oficial, hecha por un particular. No está asociada al SMN.")
         }
+    }
+
+    private static var reportURL: URL {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        var url = URLComponents(string: "https://github.com/jlgasparrini/truenito/issues/new")!
+        url.queryItems = [URLQueryItem(name: "body", value: """
+            **Qué pasó**
+
+
+            **Qué esperabas**
+
+
+            Truenito \(version) · macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)
+            """)]
+        return url.url!
     }
 
     /// Debounced: `.task(id:)` cancels the previous search when the query changes.

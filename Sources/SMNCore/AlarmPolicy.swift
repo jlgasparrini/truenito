@@ -12,23 +12,26 @@ public struct AlarmPolicy: Equatable, Sendable {
     public var quietYellowAtNight = false
     /// Alerts below this level show in the panel but don't notify, blink or sound.
     public var minimumLevel = AlertLevel.yellow
-    /// Night window for `quietYellowAtNight`, in local hours: [start, 24) ∪ [0, end).
-    public var nightStartHour = 23
-    public var nightEndHour = 7
+    /// Quiet hours for `quietYellowAtNight`, local; they may cross midnight. Equal hours mean none.
+    public var nightStartHour: Int
+    public var nightEndHour: Int
 
     public init(soundEnabled: Bool = true, repeatUntilSeen: Bool = true, quietYellowAtNight: Bool = false,
-                minimumLevel: AlertLevel = .yellow) {
+                minimumLevel: AlertLevel = .yellow, nightStartHour: Int = 23, nightEndHour: Int = 7) {
         self.soundEnabled = soundEnabled
         self.repeatUntilSeen = repeatUntilSeen
         self.quietYellowAtNight = quietYellowAtNight
         self.minimumLevel = minimumLevel
+        self.nightStartHour = nightStartHour
+        self.nightEndHour = nightEndHour
     }
 
     public func announces(_ level: AlertLevel) -> Bool { level >= minimumLevel }
 
     public func isNight(_ date: Date, calendar: Calendar = .current) -> Bool {
         let hour = calendar.component(.hour, from: date)
-        return hour >= nightStartHour || hour < nightEndHour
+        return nightStartHour <= nightEndHour ? (nightStartHour..<nightEndHour).contains(hour)
+                                              : hour >= nightStartHour || hour < nightEndHour
     }
 
     /// Orange and red always sound (if sound is on); yellow can stay quiet at night.

@@ -55,13 +55,18 @@ struct PanelView: View {
                         .padding(.top, 4)
                     }
                     ForEach(groups) { AlertRow(group: $0) }
-                    if !place.hours.isEmpty { ForecastCard(hours: place.hours) }
+                    // No model count here: "other models don't see it" must not talk anyone out of an SMN alert.
+                    if !place.hours.isEmpty { ForecastCard(hours: place.hours, models: nil) }
                 }
                 if !advice.isEmpty { Advice(alerts: advice) }
                 let calmPlaces = places.filter(\.alerts.isEmpty)
                 if alertCount == 0 || !calmPlaces.isEmpty { calm(calmPlaces) }
                 // One calm city has room for its forecast; several say it in a line each.
-                if !several, let place = calmPlaces.first, Outlook(place.hours) != nil { ForecastCard(hours: place.hours) }
+                if !several, let place = calmPlaces.first, Outlook(place.hours) != nil {
+                    ForecastCard(hours: place.hours, models: place.models)
+                }
+                let withDays = places.filter { ($0.forecast?.days.count ?? 0) > 1 }
+                if !withDays.isEmpty { DaysCard(places: withDays) }
             }
         }
     }
@@ -517,6 +522,7 @@ private extension String {
 /// the estimate apart from the SMN's yellow, orange and red.
 private struct ForecastCard: View {
     let hours: [HourPoint]
+    let models: ModelRuns?
 
     var body: some View {
         let now = Date()
@@ -528,6 +534,10 @@ private struct ForecastCard: View {
                     Text(outlook.title(now: now)).font(.headline).fixedSize(horizontal: false, vertical: true)
                     Text(outlook.detail(now: now)).font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                if let agreement = models?.agreement(with: outlook) {
+                    Text(agreement.text + ".").font(.subheadline).foregroundStyle(.secondary)
+                        .help("Compara el pronóstico principal con los modelos GFS, ECMWF e ICON.")
                 }
                 chart
                 legend
@@ -577,6 +587,90 @@ private struct ForecastCard: View {
         return [rain >= 1 ? "Lluvia: \(Int(rain.rounded())) mm en total" : nil,
                 gust >= 40 ? "Ráfagas de hasta \(Int(gust.rounded())) km/h" : nil]
             .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// The coming days for one city, folded: the panel is about now.
+struct DaysCard: View {
+    let places: [PlaceStatus]
+    @State var expanded = false
+    @State private var chosen: String?
+
+    private var place: PlaceStatus { places.first { $0.id == chosen } ?? places[0] }
+
+    var body: some View {
+        DisclosureGroup("Próximos días", isExpanded: $expanded) {
+            VStack(alignment: .leading, spacing: 8) {
+                if places.count > 1 {
+                    Picker("Ciudad", selection: Binding(get: { place.id }, set: { chosen = $0 })) {
+                        ForEach(places) { Text($0.city.name).tag($0.id) }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                }
+                if let forecast = place.forecast {
+                    let days = forecast.days.filter { $0.date > .now }
+                    ForEach(days) { day in
+                        DayRow(day: day, hours: forecast.points(of: day), models: place.models,
+                               // Past the third day the hour is a guess; only the trend is worth saying.
+                               precise: day.date < Date().addingTimeInterval(3 * 24 * 3600))
+                        if day != days.last { Divider() }
+                    }
+                }
+            }
+            .padding(.top, 6)
+        }
+        .font(.callout)
+        .card()
+    }
+}
+
+private struct DayRow: View {
+    let day: DayForecast
+    let hours: [HourPoint]
+    let models: ModelRuns?
+    let precise: Bool
+
+    var body: some View {
+        let outlook = Outlook(hours)
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(name).frame(width: 76, alignment: .leading)
+                Image(systemName: symbol).symbolRenderingMode(.multicolor).frame(width: 22)
+                if let outlook {
+                    RoundedRectangle(cornerRadius: 2).fill(outlook.risk.tint).frame(width: 8, height: 8)
+                    Text(outlook.risk.name.capitalized)
+                } else if rain >= 1 {
+                    Text("\(Int(rain.rounded())) mm").foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                if let min = day.min { Text("\(Int(min.rounded()))°").foregroundStyle(.secondary) }
+                if let max = day.max { Text("\(Int(max.rounded()))°").fontWeight(.semibold).frame(width: 30, alignment: .trailing) }
+            }
+            .monospacedDigit()
+            if let outlook, outlook.risk >= .moderate {
+                Text(detail(outlook)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var rain: Double { hours.map(\.precipitation).reduce(0, +) }
+
+    private var name: String {
+        let name = Calendar.current.isDateInTomorrow(day.date) ? "mañana" : formatted(day.date, "EEEE")
+        return name.capitalizedFirst
+    }
+
+    private var symbol: String {
+        CurrentWeather(temperature: 0, weatherCode: day.weatherCode ?? -1, isDay: true, todayMax: nil, todayMin: nil).symbolName
+    }
+
+    private func detail(_ o: Outlook) -> String {
+        let what = "\(o.reason.capitalizedFirst)" + (precise ? ", \(o.hoursOfDay().lowercased())" : ", horario a confirmar")
+        let agreement = precise ? models?.agreement(with: o)
+                                : models?.agreement(from: day.date, to: day.date.addingTimeInterval(24 * 3600))
+        return [what, agreement?.text].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

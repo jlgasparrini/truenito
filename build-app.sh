@@ -2,6 +2,7 @@
 # Builds Truenito.app (menu bar agent) with SwiftPM; no Xcode needed.
 #   ./build-app.sh 1.4.0         production: universal app + release zip + signed appcast.xml
 #   ./build-app.sh 1.4.0 --dev   development: adds "Probar estados" (DEV_TOOLS), no zip, no updates
+# Release notes come from RELEASE_NOTES.md: "**Title**" lines, "- " bullets and **bold** only.
 set -e
 cd "$(dirname "$0")"
 REPO=jlgasparrini/truenito
@@ -59,6 +60,7 @@ else
     ditto -c -k --keepParent "$APP" "build/$ZIP"
     # Appcast with just the latest version, signed with the Keychain key (Sparkle rejects unsigned updates).
     SIG=$("$SPARKLE/bin/sign_update" --account smn-alertas "build/$ZIP")   # Keychain label from the first name; same key
+    NOTES=$(python3 -I scripts/notes-html.py "$VERSION" RELEASE_NOTES.md)
     cat > build/appcast.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
@@ -70,6 +72,7 @@ else
       <sparkle:version>$VERSION</sparkle:version>
       <sparkle:shortVersionString>$VERSION</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[$NOTES]]></description>
       <enclosure url="${DOWNLOAD_BASE:-https://github.com/$REPO/releases/download/v$VERSION}/$ZIP" $SIG type="application/octet-stream"/>
     </item>
   </channel>

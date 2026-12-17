@@ -84,4 +84,35 @@ struct OutlookTests {
         #expect(b?.title == "Mañana hay riesgo moderado de tormenta")
         #expect(b?.body.hasPrefix("Río Cuarto: de 11 a 12 h.") == true)
     }
+
+    /// A model that also sees the storm two hours later agrees; one without data doesn't count either way.
+    @Test func agreementAllowsForTimingAndIgnoresMissingModels() throws {
+        let o = try #require(Outlook(day(0, 24, [point(14, code: 95)])))
+        let models = ModelRuns(runs: [day(0, 24, [point(16, rain: 3)]), day(0, 24, []), []])
+        #expect(models.agreement(with: o) == Agreement(yes: 1, total: 2))
+        #expect(ModelRuns(runs: [[], []]).agreement(with: o) == nil)
+        #expect(Agreement(yes: 0, total: 3).text == "Otros 3 modelos no lo marcan")
+        #expect(Agreement(yes: 1, total: 3).text == "Coincide 1 de otros 3 modelos")
+        #expect(Agreement(yes: 3, total: 3).text == "Otros 3 modelos coinciden")
+    }
+
+    @Test func decodesModelsAndSkipsHoursWithoutData() throws {
+        let json = #"{"utc_offset_seconds":-10800,"hourly":{"time":["2026-12-17T14:00","2026-12-17T15:00"],"#
+            + #""precipitation_gfs_seamless":[3,null],"weather_code_gfs_seamless":[95,null],"#
+            + #""precipitation_icon_seamless":[0,0],"wind_gusts_10m_icon_seamless":[10,70]}}"#
+        let runs = try JSONDecoder().decode(ModelRuns.self, from: Data(json.utf8)).runs
+        #expect(runs.map(\.count) == [1, 0, 2])
+        #expect(runs[0][0].date == at(14) && runs[0][0].risk == .moderate)
+        #expect(runs[2][1].risk == .moderate)
+    }
+
+    @Test func decodesDaysAndTheirHours() throws {
+        let json = #"{"utc_offset_seconds":-10800,"hourly":{"time":["2026-12-17T23:00","2026-12-18T00:00"],"precipitation":[0,3],"#
+            + #""wind_gusts_10m":[0,0],"weather_code":[0,61],"snowfall":[0,0]},"#
+            + #""daily":{"time":["2026-12-17","2026-12-18"],"weather_code":[0,61],"temperature_2m_max":[30.6,26.7],"temperature_2m_min":[21,null]}}"#
+        let f = try JSONDecoder().decode(HourlyForecast.self, from: Data(json.utf8))
+        #expect(f.days.map(\.date) == [at(0), at(24)])
+        #expect(f.days[1].min == nil)
+        #expect(f.points(of: f.days[1]).map(\.precipitation) == [3])
+    }
 }

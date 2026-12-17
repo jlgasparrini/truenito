@@ -6,13 +6,16 @@ public struct Place: Identifiable, Sendable {
     public var alerts: [CAPAlert]
     public var forecast: HourlyForecast?
     public var current: CurrentWeather?
+    public var models: ModelRuns?
     public var id: String { city.id }
 
-    public init(city: City, alerts: [CAPAlert], forecast: HourlyForecast? = nil, current: CurrentWeather? = nil) {
+    public init(city: City, alerts: [CAPAlert], forecast: HourlyForecast? = nil, current: CurrentWeather? = nil,
+                models: ModelRuns? = nil) {
         self.city = city
         self.alerts = alerts
         self.forecast = forecast
         self.current = current
+        self.models = models
     }
 }
 
@@ -26,6 +29,11 @@ public enum Notice: Equatable, Sendable {
     case ended(event: String, level: AlertLevel, city: City)
 
     public var alert: CAPAlert? { if case .new(let a, _) = self { a } else { nil } }
+    public var city: City {
+        switch self {
+        case .new(_, let c), .escalation(_, _, _, let c), .ended(_, _, let c): c
+        }
+    }
     public var level: AlertLevel {
         switch self {
         case .new(let a, _): a.level
