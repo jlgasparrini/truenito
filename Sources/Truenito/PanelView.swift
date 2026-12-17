@@ -187,6 +187,9 @@ struct PanelView: View {
         HStack {
             TimelineView(.periodic(from: .now, by: 30)) { _ in
                 Text(statusLine).font(.caption).foregroundStyle(.secondary)
+                    .help(model.monitor.pendingZones > 0
+                          ? "El SMN limita las descargas: faltan \(model.monitor.pendingZones) archivos de alertas, que bajan de a poco cada 5 minutos. Primero van los avisos a corto plazo y tu región."
+                          : "")
             }
             Spacer()
             Link(destination: URL(string: "https://www.smn.gob.ar/alertas")!) {
@@ -205,7 +208,7 @@ struct PanelView: View {
         if let error = model.monitor.lastError { return error }
         guard let last = model.monitor.lastCheck else { return "Consultando al SMN…" }
         var text = "Actualizado " + Self.relative.localizedString(for: last, relativeTo: .now)
-        if model.monitor.pendingZones > 0 { text += " · faltan \(model.monitor.pendingZones) zonas" }
+        if model.monitor.pendingZones > 0 { text += " · bajando más alertas…" }
         return text
     }
 }
@@ -561,7 +564,10 @@ private struct ForecastCard: View {
         .chartYAxis(.hidden)
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: 6)) { value in
-                if let date = value.as(Date.self) { AxisValueLabel(formatted(date, "H") + " h") }
+                // A label on the last two hours would be cut off by the card's edge.
+                if let date = value.as(Date.self), let last = hours.last?.date, date <= last.addingTimeInterval(-2 * 3600) {
+                    AxisValueLabel(formatted(date, "H") + " h")
+                }
             }
         }
         .frame(height: 56)
