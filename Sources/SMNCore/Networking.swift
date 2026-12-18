@@ -89,7 +89,7 @@ public struct Geocoder: Sendable {
         var seen = Set<String>()
         // Only towns and cities (GeoNames PPL*): the API also returns airfields and airports named like the city.
         return (response.results ?? []).filter { $0.feature_code?.hasPrefix("PPL") ?? true }.compactMap {
-            let name = [$0.name, $0.admin1].compactMap { $0 }.joined(separator: ", ")
+            let name = [cleanCityName($0.name), $0.admin1].compactMap { $0 }.joined(separator: ", ")
             guard seen.insert(name).inserted else { return nil }
             return City(name: name, coordinate: Coordinate(lat: $0.latitude, lon: $0.longitude))
         }.prefix(limit).map { $0 }

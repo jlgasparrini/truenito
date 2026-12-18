@@ -171,6 +171,11 @@ public func briefing(_ places: [Place], time: BriefingTime, now: Date, lastSent:
 
 /// "Ciudad de Río Cuarto, Provincia de Córdoba" -> "Río Cuarto".
 public func shortName(_ name: String) -> String {
-    let city = name.split(separator: ",").first.map(String.init) ?? name
-    return city.hasPrefix("Ciudad de ") ? String(city.dropFirst(10)) : city
+    cleanCityName(name.split(separator: ",").first.map(String.init) ?? name)
+}
+
+/// "Ciudad de Río Cuarto" -> "Río Cuarto": GeoNames' formal name for some cities, which nobody uses.
+/// "Ciudad del Libertador…" and "Ciudad Evita" are names in their own right and stay.
+public func cleanCityName(_ name: String) -> String {
+    name.hasPrefix("Ciudad de ") ? String(name.dropFirst(10)) : name
 }

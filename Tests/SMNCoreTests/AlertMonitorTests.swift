@@ -144,7 +144,7 @@ struct AlertMonitorTests {
 struct GeocoderTests {
     @Test func buildsCityNameWithProvince() async throws {
         let http = FakeHTTP()
-        let json = #"{"results":[{"name":"Río Cuarto","latitude":-33.13,"longitude":-64.35,"admin1":"Córdoba","feature_code":"PPLA2"},"#
+        let json = #"{"results":[{"name":"Ciudad de Río Cuarto","latitude":-33.13,"longitude":-64.35,"admin1":"Córdoba","feature_code":"PPLA2"},"#
             + #"{"name":"Rio Cuarto","latitude":-33.16,"longitude":-64.33,"admin1":"Córdoba","feature_code":"AIRF"},"#
             + #"{"name":"Río Cuarto","latitude":-33.2,"longitude":-64.3,"admin1":"Córdoba","feature_code":"PPL"}]}"#
         var comps = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
@@ -156,6 +156,22 @@ struct GeocoderTests {
         let city = try #require(cities.first)
         #expect(city.name == "Río Cuarto, Córdoba")
         #expect(city.coordinate == Coordinate(lat: -33.13, lon: -64.35))
+    }
+
+    @Test func keepsCityNamesThatAreNamesInTheirOwnRight() {
+        #expect(cleanCityName("Ciudad de Río Cuarto") == "Río Cuarto")
+        #expect(cleanCityName("Ciudad del Libertador General San Martín") == "Ciudad del Libertador General San Martín")
+        #expect(cleanCityName("Ciudad Evita") == "Ciudad Evita")
+    }
+
+    @Test func renamingACityKeepsWhatWasNotified() {
+        let defaults = freshDefaults()
+        defaults.set(["Ciudad de Río Cuarto, Córdoba|Tormentas": 2, "Córdoba, Córdoba|Viento": 1], forKey: "notifiedLevels")
+        defaults.set(["Ciudad de Río Cuarto, Córdoba|g|3|100"], forKey: "escalationsSent")
+        AlertMonitor.renameCity("Ciudad de Río Cuarto, Córdoba", to: "Río Cuarto, Córdoba", in: defaults)
+        #expect(defaults.dictionary(forKey: "notifiedLevels") as? [String: Int]
+                == ["Río Cuarto, Córdoba|Tormentas": 2, "Córdoba, Córdoba|Viento": 1])
+        #expect(defaults.stringArray(forKey: "escalationsSent") == ["Río Cuarto, Córdoba|g|3|100"])
     }
 }
 

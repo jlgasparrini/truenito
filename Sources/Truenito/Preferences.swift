@@ -36,6 +36,17 @@ enum Preferences {
                                       Key.briefing: BriefingTime.morning.rawValue,
                                       Key.sound(.yellow): "Ping", Key.sound(.orange): "Hero", Key.sound(.red): "Sosumi",
                                       Key.nightStart: 23, Key.nightEnd: 7])
+        // Up to 2.3, "Ciudad de Río Cuarto" was saved as the geocoder gave it; keep the bell and what was notified.
+        let saved = cities, renamed = saved.map { City(name: cleanCityName($0.name), coordinate: $0.coordinate) }
+        if renamed != saved {
+            var muted = mutedCities
+            for (old, new) in zip(saved, renamed) where old != new {
+                if muted.remove(old.id) != nil { muted.insert(new.id) }
+                AlertMonitor.renameCity(old.name, to: new.name, in: defaults)
+            }
+            mutedCities = muted
+            cities = renamed
+        }
     }
 
     /// The user's cities, in the order they added them. 1.x stored a single city in separate keys.

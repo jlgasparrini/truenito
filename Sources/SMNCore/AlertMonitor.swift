@@ -39,6 +39,17 @@ public final class AlertMonitor: ObservableObject {
     }
 
     /// `maxDownloadsPerCheck`: SMN allows 180 XML requests per 10 min; 80 per 5-min check plus the feed stays under it.
+    /// Moves what was already notified for a city to its new name, so renaming it doesn't repeat notices.
+    public nonisolated static func renameCity(_ old: String, to new: String, in defaults: UserDefaults = .standard) {
+        func moved(_ key: String) -> String { key.hasPrefix(old + "|") ? new + key.dropFirst(old.count) : key }
+        if let levels = defaults.dictionary(forKey: Key.notified) {
+            defaults.set(Dictionary(levels.map { (moved($0.key), $0.value) }) { a, _ in a }, forKey: Key.notified)
+        }
+        if let sent = defaults.stringArray(forKey: Key.escalations) {
+            defaults.set(sent.map(moved), forKey: Key.escalations)
+        }
+    }
+
     public init(http: HTTPClient = URLSessionHTTPClient(), store: CAPStore = DiskCAPStore.standard,
                 defaults: UserDefaults = .standard, maxDownloadsPerCheck: Int = 80,
                 now: @escaping @Sendable () -> Date = { Date() }) {
