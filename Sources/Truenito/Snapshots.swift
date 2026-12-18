@@ -18,6 +18,25 @@ enum Snapshots {
             model.runDemo(state, announce: false)
             render(PanelView().environmentObject(model), to: dir, name: "panel-\(n)")
         }
+        // Menu bar animation frames, enlarged: one row per kind of glyph that moves.
+        var rows: [[NSImage]] = []
+        for state in DemoState.all {
+            model.runDemo(state, announce: false)
+            if let alert = mostSevere(model.alerts), case let frames = menuBarFrames(for: alert), !frames.isEmpty,
+               !rows.contains(where: { $0.count == frames.count && $0.first?.accessibilityDescription == frames.first?.accessibilityDescription }) {
+                rows.append(frames)
+            }
+        }
+        render(VStack(alignment: .leading, spacing: 12) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 10) {
+                    ForEach(rows[r].indices, id: \.self) { i in
+                        Image(nsImage: rows[r][i]).resizable().interpolation(.high)
+                            .frame(width: rows[r][i].size.width * 3, height: rows[r][i].size.height * 3)
+                    }
+                }
+            }
+        }.padding(14), to: dir, name: "menubar-frames")
         render(ForecastSection(places: model.places, span: .days).frame(width: 312).padding(14)
             .environment(\.locale, Locale(identifier: "es_AR")), to: dir, name: "days")
         // The only snapshot that needs the network: a real picture with the marks on top.

@@ -27,6 +27,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onOpenSatellite = { [unowned self] in satellite.show(model.cities) }
         _ = statusItem
         model.start()
+        #if DEV_TOOLS
+        // `-demoState N` opens in that test state, to look at the menu bar without clicking through menus.
+        if let n = UserDefaults.standard.string(forKey: "demoState").flatMap(Int.init), DemoState.all.indices.contains(n) {
+            model.runDemo(DemoState.all[n], announce: false)
+        }
+        #endif
     }
 
     @objc private func openSettings() { settings.show() }

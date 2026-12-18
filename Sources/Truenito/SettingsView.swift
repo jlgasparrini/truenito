@@ -35,6 +35,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.nightStart) private var nightStart = 23
     @AppStorage(Preferences.Key.nightEnd) private var nightEnd = 7
     @AppStorage(Preferences.Key.appearance) private var appearance = "system"
+    @AppStorage(Preferences.Key.animateIcon) private var animateIcon = true
     @AppStorage(Preferences.Key.minimumLevel) private var minimumLevel = AlertLevel.yellow.rawValue
     @AppStorage(Preferences.Key.briefing) private var briefing = BriefingTime.morning.rawValue
 
@@ -159,9 +160,13 @@ struct SettingsView: View {
 
     @ViewBuilder private var general: some View {
         Section {
-            MenuBarPreview(alert: mostSevere(model.alerts),
+            MenuBarPreview(alert: mostSevere(model.alerts), animated: animateIcon,
                            temperature: model.showTemperature ? model.places.first?.current?.temperatureText ?? "20°" : nil)
             Toggle("Mostrar la temperatura en la barra de menú", isOn: $model.showTemperature)
+            Toggle(isOn: $animateIcon) {
+                Text("Animar el ícono durante una alerta")
+                Text("Las gotas caen, el rayo titila, el copo gira y el viento se mueve. Empieza apagado si en Accesibilidad activaste Reducir movimiento.")
+            }
             Picker("Apariencia", selection: $appearance) {
                 Text("Sistema").tag("system")
                 Text("Clara").tag("light")
@@ -305,13 +310,21 @@ struct SettingsView: View {
 /// A strip of menu bar with Truenito's icon as it looks now, next to a few system items for scale.
 private struct MenuBarPreview: View {
     let alert: CAPAlert?
+    let animated: Bool
     let temperature: String?
 
     var body: some View {
+        let frames = animated ? alert.map(menuBarFrames) ?? [] : []
         HStack(spacing: 14) {
             Spacer()
             HStack(spacing: 4) {
-                Image(nsImage: menuBarImage(for: alert))
+                if frames.isEmpty {
+                    Image(nsImage: menuBarImage(for: alert))
+                } else {
+                    TimelineView(.periodic(from: .now, by: 0.2)) { context in
+                        Image(nsImage: frames[Int(context.date.timeIntervalSinceReferenceDate / 0.2) % frames.count])
+                    }
+                }
                 if let temperature { Text(temperature).monospacedDigit() }
             }
             .padding(.horizontal, 6)

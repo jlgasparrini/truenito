@@ -147,6 +147,8 @@ struct PanelView: View {
             HStack(spacing: 6) {
                 Circle().fill(statusColor).frame(width: 7, height: 7)
                 Text(statusLine).lineLimit(1).truncationMode(.tail)
+                    .contentTransition(.numericText())
+                    .animation(.default, value: statusLine)
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
@@ -243,6 +245,8 @@ private struct WeatherNow: View {
             HStack(alignment: .center, spacing: 10) {
                 Image(systemName: current.symbolName).symbolRenderingMode(.multicolor).font(.system(size: 28))
                 Text(current.temperatureText).font(.system(size: 34, weight: .semibold)).monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.default, value: current.temperatureText)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(current.summary).lineLimit(1)
                     if let range { Text(range).foregroundStyle(.secondary) }
@@ -281,6 +285,8 @@ private struct CompactWeather: View {
             HStack(spacing: 4) {
                 Image(systemName: current.symbolName).symbolRenderingMode(.multicolor)
                 Text(current.temperatureText).monospacedDigit()
+                    .contentTransition(.numericText())
+                    .animation(.default, value: current.temperatureText)
             }
         }
         .buttonStyle(.plain)
@@ -321,6 +327,8 @@ private struct AlertRow: View {
                         Text(startsIn(start, now: now)).font(.caption).foregroundStyle(Self.onCard)
                     } else if let end = timeline.last?.until, let left = timeLeft(until: end, now: now) {
                         Text("Termina \(left)").font(.caption).foregroundStyle(Self.onCard)
+                            .contentTransition(.numericText(countsDown: true))
+                            .animation(.default, value: left)
                     }
                 }
                 if group.isShortTerm {

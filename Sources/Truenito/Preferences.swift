@@ -15,6 +15,7 @@ enum Preferences {
         static let nightEnd = "nightEndHour"
         static let appearance = "appearance"      // "system", "light" or "dark"
         static let showTemperature = "showTemperature"
+        static let animateIcon = "animateIcon"
         static let briefing = "briefing"          // BriefingTime.rawValue
         static let lastBriefing = "lastBriefing"
     }
@@ -29,6 +30,8 @@ enum Preferences {
         }
         defaults.register(defaults: [Key.soundEnabled: true, Key.repeatUntilSeen: true, Key.quietYellowAtNight: false,
                                       Key.minimumLevel: AlertLevel.yellow.rawValue, Key.showTemperature: true,
+                                      // Off by default with "reduce motion"; turning it on is the user's call.
+                                      Key.animateIcon: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                                       Key.briefing: BriefingTime.morning.rawValue,
                                       Key.nightStart: 23, Key.nightEnd: 7])
     }
@@ -47,6 +50,9 @@ enum Preferences {
             for key in ["cityName", "lat", "lon"] { defaults.removeObject(forKey: key) }
         }
     }
+
+    /// Animate the menu bar glyph while an alert is in force.
+    static var animatesIcon: Bool { defaults.bool(forKey: Key.animateIcon) }
 
     static var showTemperature: Bool {
         get { defaults.bool(forKey: Key.showTemperature) }
