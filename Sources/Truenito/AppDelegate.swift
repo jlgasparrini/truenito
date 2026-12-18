@@ -24,7 +24,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onOpenPanel = { [unowned self] in statusItem.showPopover() }
         model.onSilence = { [unowned self] in statusItem.stopAlarm() }
         model.onOpenSettings = { [unowned self] in settings.show() }
-        model.onCloseSettings = { [unowned self] in settings.close() }
         model.onOpenSatellite = { [unowned self] in satellite.show(model.cities) }
         _ = statusItem
         model.start()

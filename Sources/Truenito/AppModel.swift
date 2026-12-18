@@ -47,7 +47,6 @@ final class AppModel: ObservableObject {
     var onSilence: () -> Void = {}
     /// Opens the Settings window.
     var onOpenSettings: () -> Void = {}
-    var onCloseSettings: () -> Void = {}
     var onOpenSatellite: () -> Void = {}
 
     #if DEV_TOOLS

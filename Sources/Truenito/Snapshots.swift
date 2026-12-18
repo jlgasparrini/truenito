@@ -18,7 +18,7 @@ enum Snapshots {
             model.runDemo(state, announce: false)
             render(PanelView().environmentObject(model), to: dir, name: "panel-\(n)")
         }
-        render(DaysCard(places: model.places, expanded: true).frame(width: 312).padding(14)
+        render(ForecastSection(places: model.places, span: .days).frame(width: 312).padding(14)
             .environment(\.locale, Locale(identifier: "es_AR")), to: dir, name: "days")
         // The only snapshot that needs the network: a real picture with the marks on top.
         let cities = [City(name: "Ciudad de Río Cuarto, Provincia de Córdoba", coordinate: Coordinate(lat: -33.13, lon: -64.35)),
