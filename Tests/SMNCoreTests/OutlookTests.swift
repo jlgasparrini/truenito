@@ -115,4 +115,15 @@ struct OutlookTests {
         #expect(f.days[1].min == nil)
         #expect(f.points(of: f.days[1]).map(\.precipitation) == [3])
     }
+
+    @Test func timeLeftRoundsToMinutesThenHours() {
+        #expect(timeLeft(until: at(10), now: at(10)) == nil)
+        #expect(timeLeft(until: at(9), now: at(10)) == nil)
+        #expect(timeLeft(until: at(10).addingTimeInterval(40 * 60), now: at(10)) == "en 40 min")
+        #expect(timeLeft(until: at(10).addingTimeInterval(59 * 60), now: at(10)) == "en 59 min")
+        #expect(timeLeft(until: at(11), now: at(10)) == "en 1 h")
+        #expect(timeLeft(until: at(13).addingTimeInterval(25 * 60), now: at(10)) == "en 3 h")
+        #expect(timeLeft(until: at(58), now: at(10)) == "en 48 h")
+        #expect(timeLeft(until: at(59), now: at(10)) == nil)
+    }
 }

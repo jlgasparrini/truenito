@@ -76,6 +76,17 @@ public struct Outlook: Equatable, Sendable {
     }
 }
 
+/// "en 40 min", "en 3 h"; nil when it's past or more than two days away, where the date alone reads better.
+public func timeLeft(until date: Date, now: Date) -> String? {
+    let minutes = Int((date.timeIntervalSince(now) / 60).rounded())
+    switch minutes {
+    case ..<1: return nil
+    case ..<60: return "en \(minutes) min"
+    case ...(48 * 60): return "en \(Int((Double(minutes) / 60).rounded())) h"
+    default: return nil
+    }
+}
+
 private func isTomorrow(_ date: Date, _ now: Date, _ calendar: Calendar) -> Bool { !calendar.isDate(date, inSameDayAs: now) }
 
 /// "las 14 h", "la 1 h".

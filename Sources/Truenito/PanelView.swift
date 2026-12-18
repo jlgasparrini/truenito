@@ -314,6 +314,8 @@ private struct AlertRow: View {
                         LevelBadge(text: "Ahora", level: level)
                     } else if let start = timeline.first?.start, start > now {
                         Text(startsIn(start, now: now)).font(.caption).foregroundStyle(Self.onCard)
+                    } else if let end = timeline.last?.until, let left = timeLeft(until: end, now: now) {
+                        Text("Termina \(left)").font(.caption).foregroundStyle(Self.onCard)
                     }
                 }
                 if group.isShortTerm {
@@ -386,11 +388,12 @@ private struct AlertRow: View {
         .font(.subheadline)
     }
 
-    /// "hasta las 21 h", "hasta el vie 9 h".
+    /// "hasta las 21 h · en 3 h", "hasta el vie 9 h · en 14 h".
     private func until(_ date: Date?, now: Date) -> String {
         guard let date else { return "vigente" }
         let sameDay = Calendar.current.isDate(onMinute(date), inSameDayAs: now)
-        return sameDay ? "hasta las \(clock(date))" : "hasta el \(day(date, now: now)) \(clock(date))"
+        let text = sameDay ? "hasta las \(clock(date))" : "hasta el \(day(date, now: now)) \(clock(date))"
+        return timeLeft(until: date, now: now).map { "\(text) · \($0)" } ?? text
     }
 
     /// "hoy 3 a 21 h", "hoy 21 h a vie 9 h".
