@@ -22,7 +22,7 @@ Necesita macOS 13 o superior. Funciona en Mac con Intel y con Apple silicon.
 - **Notificación** que dice cuándo es más probable y qué hacer, con dos botones: **Ver detalles** abre el panel y **Silenciar** corta el parpadeo y el sonido.
 - **Próximos días:** el riesgo, la lluvia y la temperatura de cada día, y cuántos modelos del clima coinciden.
 - **Satélite y rayos:** una ventana con la imagen del satélite GOES-19 alrededor de tu ciudad, los rayos detectados y la última hora animada.
-- **Ajustes:** varias ciudades y por cuáles avisar, desde qué nivel, sonido, horario de silencio para las amarillas, temperatura en la barra, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas.
+- **Ajustes:** varias ciudades y por cuáles avisar, desde qué nivel, sonido, horario de silencio para las amarillas, temperatura en la barra, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas. En Acerca de están las novedades, la ayuda y el enlace para invitar un cafecito.
 
 ## Privacidad y consumo
 
@@ -42,6 +42,26 @@ Usa unos 35 MB de memoria y casi nada de CPU. Los archivos de alertas se guardan
 - **Sin avisos repetidos:** el SMN reemite cada alerta con un identificador nuevo en cada actualización, así que la app recuerda qué fenómeno y qué nivel ya te avisó.
 - **Riesgo por hora:** es una estimación propia sobre el pronóstico de Open-Meteo, no una alerta oficial. Bajo: lluvia de 2 mm/h, ráfagas de 50 km/h o nieve. Moderado: tormenta (códigos WMO 95–99), 7 mm/h, 65 km/h o 1 cm/h de nieve. Alto: 15 mm/h, 90 km/h, 3 cm/h o una tormenta que además trae lluvia o viento moderados.
 - **Coincidencia entre modelos:** compara ese pronóstico con los modelos GFS, ECMWF e ICON. Un modelo coincide si marca algún riesgo hasta 3 horas antes o después.
+
+## Preguntas frecuentes
+
+**Al abrirla dice "bajando más alertas…". ¿Está fallando?**
+No. El SMN permite pocas descargas por minuto, así que la primera carga completa tarda unos 10 minutos. Mientras tanto ya ves las alertas de tu región.
+
+**No me llegó un aviso.**
+Revisá en Ajustes que la ciudad tenga la campana activada, desde qué nivel querés que te avise y, en General, que las notificaciones de macOS estén activadas. Las amarillas no suenan de noche si activaste el horario de silencio.
+
+**¿Por qué el riesgo de las próximas horas es azul y no amarillo?**
+Porque no es una alerta oficial: es una estimación propia sobre el pronóstico de Open-Meteo. El amarillo, el naranja y el rojo quedan solo para las alertas del SMN.
+
+**¿Por qué no hay radar?**
+No hay un radar público de Argentina que una app pueda usar. Por eso la ventana muestra el satélite GOES-19 y los rayos que detecta.
+
+**¿Es oficial?**
+No. La hizo un particular y no está asociada al SMN. Las alertas sí son las oficiales, tal como las publica el SMN.
+
+**¿Cómo la apoyo?**
+Es gratis y de código abierto. Si te sirve, podés [invitarme un cafecito](https://cafecito.app/jlgasparrini), contársela a alguien o [reportar un problema](https://github.com/jlgasparrini/truenito/issues/new).
 
 ## Desarrollo
 

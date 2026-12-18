@@ -160,10 +160,11 @@ struct SettingsView: View {
     @ViewBuilder private var general: some View {
         Section {
             Picker("Apariencia", selection: $appearance) {
-                Text("Como el sistema").tag("system")
+                Text("Sistema").tag("system")
                 Text("Clara").tag("light")
                 Text("Oscura").tag("dark")
             }
+            .pickerStyle(.segmented)
             .onChange(of: appearance) { _ in Preferences.applyAppearance() }
             Toggle("Mostrar la temperatura en la barra de menú", isOn: $model.showTemperature)
             Toggle("Abrir al iniciar sesión", isOn: $launchAtLogin)
@@ -186,7 +187,7 @@ struct SettingsView: View {
                     Text("Buscar actualizaciones automáticamente")
                     Text("Una vez por día. Antes de instalar te pregunta.")
                 }
-                LabeledContent("Versión \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")") {
+                LabeledContent("Versión \(Self.version)") {
                     Button("Buscar ahora") { model.checkForUpdates() }
                 }
             }
@@ -195,26 +196,65 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var about: some View {
+        Section {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Truenito").font(.headline)
+                    Text("Versión \(Self.version)").font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Link("Novedades", destination: URL(string: "https://github.com/jlgasparrini/truenito/releases")!)
+                    .buttonStyle(.bordered)
+            }
+        }
+
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Apoyá Truenito").font(.headline)
+                Text("Es gratis y de código abierto. Si te sirve, podés invitarme un cafecito para mantenerlo andando.")
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Link(destination: URL(string: "https://cafecito.app/jlgasparrini")!) {
+                    Label("Invitar un cafecito", systemImage: "cup.and.saucer")
+                }
+                .buttonStyle(.borderedProminent)
+                .padding(.top, 2)
+            }
+            .padding(.vertical, 4)
+        }
+
+        Section {
+            Link(destination: URL(string: "https://github.com/jlgasparrini/truenito#preguntas-frecuentes")!) {
+                AboutRow(symbol: "questionmark.circle", title: "Preguntas frecuentes",
+                         detail: "Zonas pendientes, el riesgo estimado, de dónde salen los datos.")
+            }
+            .buttonStyle(.plain)
+            Link(destination: Self.reportURL) {
+                AboutRow(symbol: "exclamationmark.bubble", title: "Reportar un problema",
+                         detail: "Abre GitHub con las versiones de Truenito y de macOS ya cargadas. Tus ciudades no se incluyen.")
+            }
+            .buttonStyle(.plain)
+        }
+
         // Open-Meteo's data license (CC BY 4.0) asks for attribution.
         Section {
             LabeledContent("Alertas") { Link("Servicio Meteorológico Nacional", destination: URL(string: "https://www.smn.gob.ar")!) }
             LabeledContent("Clima y búsqueda") { Link("Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com")!) }
             LabeledContent("Satélite y rayos") { Link("NOAA/NESDIS/STAR", destination: URL(string: "https://www.star.nesdis.noaa.gov/goes/")!) }
-            LabeledContent("Código abierto") { Link("GitHub", destination: URL(string: "https://github.com/jlgasparrini/truenito")!) }
-            LabeledContent("Novedades") { Link("Qué cambió en cada versión", destination: URL(string: "https://github.com/jlgasparrini/truenito/releases")!) }
-            LabeledContent {
-                Link("Reportar…", destination: Self.reportURL)
-            } label: {
-                Text("¿Algo anda mal?")
-                Text("Abre GitHub con las versiones de Truenito y de macOS ya cargadas. Tus ciudades no se incluyen.")
-            }
+            LabeledContent("Código abierto") { Link("GitHub (MIT)", destination: URL(string: "https://github.com/jlgasparrini/truenito")!) }
+        } header: {
+            Text("Datos y código")
         } footer: {
             Text("App no oficial, hecha por un particular. No está asociada al SMN.")
         }
     }
 
+    private static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    }
+
     private static var reportURL: URL {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let os = ProcessInfo.processInfo.operatingSystemVersion
         var url = URLComponents(string: "https://github.com/jlgasparrini/truenito/issues/new")!
         url.queryItems = [URLQueryItem(name: "body", value: """
@@ -257,6 +297,27 @@ struct SettingsView: View {
             loginNote = "No se pudo cambiar: \(error.localizedDescription)"
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+/// A whole-row link in Acerca de: icon, title, one line of detail and an outward arrow.
+private struct AboutRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.title3).foregroundStyle(.secondary).frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(.primary)
+                Text(detail).font(.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer()
+            Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(.tertiary)
+        }
+        .contentShape(Rectangle())
     }
 }
 

@@ -1,5 +1,6 @@
-# 2.0.2
+# 2.0.3
 
-**Arreglos**
+**Novedades**
 
-- **Buscar actualizaciones…** ya no trae al frente la ventana de Ajustes si había quedado abierta detrás de otras apps.
+- **Acerca de** renovado: versión y novedades arriba, preguntas frecuentes, reportar un problema y un botón para [invitar un cafecito](https://cafecito.app/jlgasparrini) si Truenito te sirve.
+- **Apariencia** se elige con tres botones: Sistema, Clara u Oscura.
