@@ -159,6 +159,9 @@ struct SettingsView: View {
 
     @ViewBuilder private var general: some View {
         Section {
+            MenuBarPreview(alert: mostSevere(model.alerts),
+                           temperature: model.showTemperature ? model.places.first?.current?.temperatureText ?? "20°" : nil)
+            Toggle("Mostrar la temperatura en la barra de menú", isOn: $model.showTemperature)
             Picker("Apariencia", selection: $appearance) {
                 Text("Sistema").tag("system")
                 Text("Clara").tag("light")
@@ -166,7 +169,6 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: appearance) { _ in Preferences.applyAppearance() }
-            Toggle("Mostrar la temperatura en la barra de menú", isOn: $model.showTemperature)
             Toggle("Abrir al iniciar sesión", isOn: $launchAtLogin)
                 .onChange(of: launchAtLogin) { setLaunchAtLogin($0) }
             if let loginNote {
@@ -297,6 +299,38 @@ struct SettingsView: View {
             loginNote = "No se pudo cambiar: \(error.localizedDescription)"
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+/// A strip of menu bar with Truenito's icon as it looks now, next to a few system items for scale.
+private struct MenuBarPreview: View {
+    let alert: CAPAlert?
+    let temperature: String?
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Spacer()
+            HStack(spacing: 4) {
+                Image(nsImage: menuBarImage(for: alert))
+                if let temperature { Text(temperature).monospacedDigit() }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 5))
+            Group {
+                Image(systemName: "wifi")
+                Image(systemName: "battery.75")
+                Text("jue 21:30")
+            }
+            .foregroundStyle(.tertiary)
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 10)
+        .frame(height: 26)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7))
+        .animation(.default, value: temperature)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vista previa de la barra de menú")
     }
 }
 

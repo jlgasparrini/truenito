@@ -1,6 +1,5 @@
-# 2.0.3
+# 2.0.4
 
 **Novedades**
 
-- **Acerca de** renovado: versión y novedades arriba, preguntas frecuentes, reportar un problema y un botón para [invitar un cafecito](https://cafecito.app/jlgasparrini) si Truenito te sirve.
-- **Apariencia** se elige con tres botones: Sistema, Clara u Oscura.
+- En Ajustes → General hay una **vista previa de la barra de menú**: muestra el ícono como lo ves ahora y cambia al prender o apagar la temperatura.
