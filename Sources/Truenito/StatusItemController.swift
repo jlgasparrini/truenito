@@ -49,7 +49,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    func popoverWillShow(_ notification: Notification) { stopAlarm() }
+    func popoverWillShow(_ notification: Notification) {
+        stopAlarm()
+        model.panelVisible = true
+        if !model.cities.isEmpty { Task { await model.satellite.loadIfStale() } }
+    }
+
+    func popoverDidClose(_ notification: Notification) { model.panelVisible = false }
 
     /// Blink the level dot until the panel is opened; with `.sound(repeating: true)` the sound repeats
     /// every 4 s for up to 2 min so an empty room doesn't chime forever.

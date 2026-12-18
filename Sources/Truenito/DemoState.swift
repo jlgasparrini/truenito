@@ -89,7 +89,7 @@ struct DemoState {
         let rain: [Double] = [0, 0.4, 2.5, 7, 12, 6, 1.5, 0.3] + Array(repeating: 0, count: 10) + [0.5, 1.2, 0.4, 0, 0, 0]
         return rain.enumerated().map { i, mm in
             HourPoint(date: start.addingTimeInterval(Double(i) * 3600), precipitation: mm,
-                      gust: (3...5).contains(i) ? 70 : 25, weatherCode: (3...5).contains(i) ? 95 : nil,
+                      gust: (3...5).contains(i) ? 70 : 25, weatherCode: (3...5).contains(i) ? 95 : mm >= 1 ? 61 : i < 6 || i > 19 ? 3 : 1,
                       snowfall: event.uppercased().contains("NEV") && mm > 0 ? 1 : 0)
         }
     }

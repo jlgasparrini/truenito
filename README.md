@@ -17,11 +17,11 @@ Necesita macOS 13 o superior. Funciona en Mac con Intel y con Apple silicon.
 
 - **Avisa las alertas del SMN** que cubren tus ciudades, una sola vez por fenómeno. Vuelve a avisar si sube el nivel, una hora antes de que empeore ("Tormentas: pasa a naranja a las 18:00") y cuando termina.
 - **Ícono en la barra:** el fenómeno (tormenta, lluvia, viento, nieve) con un punto 🟡🟠🔴. Mientras la alerta está vigente, el ícono se anima: las gotas caen, el rayo titila, el copo gira y el viento se mueve (se puede apagar). Cuando llega algo nuevo, el punto parpadea y suena hasta que abrís el panel: Ping (amarilla), Hero (naranja) o Sosumi ×3 (roja), o los que elijas en Ajustes. El sonido se corta solo a los 2 minutos.
-- **Panel:** arriba, el estado en una línea ("● Sin alertas · actualizado hace 2 min") y el clima de ahora (tocalo y se abre la app Tiempo de Apple). Después, una tarjeta por fenómeno con sus tramos en una barra de colores y los milímetros, ráfagas y granizo que anuncia el SMN, y las recomendaciones.
+- **Panel:** arriba, el estado en una línea ("● Sin alertas · actualizado hace 2 min") y el clima de ahora (tocalo y se abre la app Tiempo de Apple). Con varias ciudades, una lista dice cómo está cada una y el resto del panel sigue a la que elegís. Después, una tarjeta por fenómeno con sus tramos en una barra fina de colores y los milímetros, ráfagas y granizo que anuncia el SMN.
 - **Aviso anticipado:** si el pronóstico marca riesgo moderado o alto, te lo dice a las 8 h o la noche anterior, aunque el SMN no haya emitido una alerta. Se puede apagar.
 - **Notificación** que dice cuándo es más probable y qué hacer, con dos botones: **Ver detalles** abre el panel y **Silenciar** corta el parpadeo y el sonido.
-- **Pronóstico estimado:** el riesgo de las próximas 24 h en una frase ("Riesgo moderado de tormenta desde las 14 h") con una barra por hora, o los próximos días con su riesgo, lluvia y temperatura, y cuántos modelos del clima coinciden.
-- **Satélite y rayos:** un mapa de Apple que se arrastra y se acerca, con las nubes del satélite GOES-19, los rayos que detecta y la última hora animada.
+- **Pronóstico estimado:** cada 3 horas, el cielo y la lluvia de las próximas 24 h, y los próximos 4 días con su temperatura. Sin alerta, una frase avisa si hay riesgo ("Riesgo moderado de tormenta desde las 14 h"); con una alerta del SMN no aparece, para no competir con ella.
+- **Satélite y rayos:** con una alerta de tormenta o rayos a menos de 150 km, el panel muestra un mapa chico con las nubes y los rayos alrededor de tu ciudad. Tocándolo (o con ⌘M) se abre el mapa grande, que se arrastra, se acerca y anima la última hora.
 - **Ajustes:** arriba de Avisos, una tarjeta dice si Truenito te está avisando o qué falta. Varias ciudades y por cuáles avisar, desde qué nivel, el sonido de cada nivel, horario de silencio para las amarillas, una pestaña Barra de menú con vista previa, temperatura y animación, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas. En Acerca de están las novedades, la ayuda y el enlace para invitar un cafecito.
 
 ## Privacidad y consumo
@@ -30,7 +30,7 @@ La app no tiene cuentas, publicidad ni analíticas. Solo se conecta con:
 
 - **SMN** (`ssl.smn.gob.ar`): el feed de alertas, cada 5 minutos.
 - **Open-Meteo** (`open-meteo.com`): el clima cada 15 minutos, el pronóstico por hora cada 3 horas (cada 15 minutos mientras hay una alerta), la comparación entre modelos cada 3 horas, y la búsqueda de ciudades. Recibe las coordenadas de tus ciudades.
-- **NASA GIBS** (`gibs.earthdata.nasa.gov`), **CIRA** (`slider.cira.colostate.edu`) y **Apple Maps**: solo con la ventana "Satélite y rayos" abierta. Las nubes llegan en mosaicos de la zona que estás mirando (1 a 2 MB), así que NASA y Apple saben qué parte del mapa ves; los rayos son de toda la Argentina (unos 100 KB) y se pintan en tu Mac. La última hora suma lo mismo por cada uno de sus 7 momentos.
+- **NASA GIBS** (`gibs.earthdata.nasa.gov`), **CIRA** (`slider.cira.colostate.edu`) y **Apple Maps**: solo con el panel o la ventana "Satélite y rayos" abiertos, como mucho una vez cada 5 minutos. Las nubes llegan en mosaicos de la zona que estás mirando (1 a 2 MB), así que NASA y Apple saben qué parte del mapa ves; los rayos son de toda la Argentina (unos 100 KB) y se pintan en tu Mac. La última hora suma lo mismo por cada uno de sus 7 momentos.
 - **GitHub**: una vez por día, para ver si hay una versión nueva (se puede apagar).
 
 Usa unos 35 MB de memoria y casi nada de CPU. Los archivos de alertas se guardan en `~/Library/Application Support/Truenito` (menos de 1 MB) para no volver a bajarlos.
@@ -74,7 +74,7 @@ open "build/Truenito.app"
 ./smoke-test.sh                 # abre la app compilada y verifica que consulta al SMN
 ```
 
-El build de desarrollo agrega **Probar estados** en el menú ··· del panel, que simula cada caso sin consultar al SMN. También genera capturas de cada estado en modo claro y oscuro:
+El build de desarrollo agrega **Probar estados** (el tubo de ensayo del panel), que simula cada caso sin consultar al SMN. También genera capturas de cada estado en modo claro y oscuro:
 
 ```sh
 "build/Truenito.app/Contents/MacOS/Truenito" --snapshots /tmp/capturas

@@ -1,28 +1,37 @@
-import Charts
+import MapKit
 import SMNCore
 import SwiftUI
 
-/// Content of the popover that opens from the menu bar icon.
+/// Content of the popover that opens from the menu bar icon: a glance, in modules that all look alike.
+/// With several cities, a list says how each one is and the rest of the panel follows the one picked.
 struct PanelView: View {
     @EnvironmentObject private var model: AppModel
     @State private var contentHeight: CGFloat = 0
+    @State private var chosen: String?
 
     private var places: [PlaceStatus] { model.places }
     private var several: Bool { places.count > 1 }
     private var alertCount: Int { places.map { groupAlerts($0.alerts).count }.reduce(0, +) }
 
+    /// The one picked, or else the one with the worst alert, or else the first.
+    private var place: PlaceStatus? {
+        places.first { $0.id == chosen }
+            ?? places.filter { !$0.alerts.isEmpty }.max { (mostSevere($0.alerts)?.level ?? .yellow) < (mostSevere($1.alerts)?.level ?? .yellow) }
+            ?? places.first
+    }
+
     private static let gutter: CGFloat = 14       // same as the panel padding
 
     /// The popover must never run off the screen: the middle section scrolls past this height.
     private var maxContentHeight: CGFloat {
-        min(520, (NSScreen.main?.visibleFrame.height ?? 800) - 180)
+        min(560, (NSScreen.main?.visibleFrame.height ?? 800) - 180)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
             // The scroll area reaches into the panel's right margin, so the scrollbar sits there
-            // instead of over the cards.
+            // instead of over the modules.
             ScrollView {
                 content
                     .padding(.trailing, Self.gutter)
@@ -39,63 +48,26 @@ struct PanelView: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if !model.notificationsAllowed { notificationsOff }
             if model.cities.isEmpty {
                 noCity
-            } else {
-                ForEach(places.filter { !$0.alerts.isEmpty }) { place in
-                    if several {
-                        HStack {
-                            Text(place.city.name).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                            Spacer()
-                            if let current = place.current { CompactWeather(current: current) }
-                        }
-                        .padding(.top, 4)
-                    }
-                    ForEach(groupAlerts(place.alerts)) { AlertRow(group: $0) }
-                }
-                // With one city the status line already says there are no alerts.
-                let calmPlaces = places.filter(\.alerts.isEmpty)
-                if several, !calmPlaces.isEmpty { calm(calmPlaces) }
-                let withForecast = places.filter { !$0.hours.isEmpty || ($0.forecast?.days.count ?? 0) > 1 }
-                if !withForecast.isEmpty { ForecastSection(places: withForecast, namesCity: several) }
-                VStack(alignment: .leading, spacing: 0) {
-                    if !advice.isEmpty {
-                        Advice(alerts: advice).padding(.vertical, 8)
-                        Divider()
-                    }
-                    Button { model.onOpenSatellite() } label: {
-                        HStack {
-                            Label("Satélite y rayos", systemImage: "bolt.fill")
-                            Spacer()
-                            Image(systemName: "arrow.up.forward.app").foregroundStyle(.secondary)
-                        }
-                        .font(.callout)
-                        .padding(.vertical, 8)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("Abre la última imagen del satélite alrededor de tu ciudad")
-                }
-                .padding(.horizontal, 2)
+            } else if let place {
+                if several { CityList(places: places, selected: place.id) { chosen = $0 } }
+                ForEach(groupAlerts(place.alerts)) { AlertRow(group: $0) }
+                if model.panelVisible { MapModule(satellite: model.satellite, place: place, open: model.onOpenSatellite) }
+                ForecastModule(place: place)
             }
         }
-    }
-
-    /// The worst alert of each phenomenon across all cities.
-    private var advice: [CAPAlert] {
-        groupAlerts(places.flatMap(\.alerts)).map(\.worst).filter { !$0.instructionSteps.isEmpty }
+        .animation(.snappy(duration: 0.2), value: place?.id)
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center) {
-                // A pin, not the GPS arrow: the cities are chosen by hand.
-                Label(several ? "Truenito" : model.cities.first?.name ?? "Truenito",
-                      systemImage: several ? "mappin.and.ellipse" : "mappin")
+                Text(several ? "Truenito" : model.cities.first.map { shortName($0.name) } ?? "Truenito")
                     .font(.headline)
-                    .labelStyle(.titleAndIcon)
+                    .help(model.cities.first?.name ?? "")
                 Spacer()
                 headerButtons
             }
@@ -105,40 +77,49 @@ struct PanelView: View {
     }
 
     @ViewBuilder private var headerButtons: some View {
-        Button { Task { await model.refresh() } } label: {
-            if model.monitor.isChecking {
-                ProgressView().controlSize(.small).accessibilityLabel("Consultando al SMN")
-            } else {
-                Image(systemName: "arrow.clockwise")
+        HStack(spacing: 10) {
+            Button { Task { await model.refresh() } } label: {
+                if model.monitor.isChecking {
+                    ProgressView().controlSize(.small).accessibilityLabel("Consultando al SMN")
+                } else {
+                    Image(systemName: "arrow.clockwise")
+                }
             }
-        }
-        .frame(width: 20, height: 20)
-        .buttonStyle(.borderless)
-        .keyboardShortcut("r")
-        .disabled(model.monitor.isChecking)
-        .help("Actualizar (⌘R)")
-        .accessibilityLabel("Actualizar")
-        #if DEV_TOOLS
-        Menu {
-            ForEach(DemoState.all, id: \.title) { state in Button(state.title) { model.runDemo(state) } }
-            if model.isDemo {
-                Divider()
-                Button("Volver a los datos reales") { model.endDemo() }
-            }
-        } label: {
-            Image(systemName: "testtube.2")
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help("Probar estados")
-        #endif
-        Button { model.onOpenSettings() } label: { Image(systemName: "gearshape") }
             .frame(width: 20, height: 20)
-            .buttonStyle(.borderless)
-            .keyboardShortcut(",")
-            .help("Ajustes (⌘,)")
-            .accessibilityLabel("Ajustes")
+            .keyboardShortcut("r")
+            .disabled(model.monitor.isChecking)
+            .help("Actualizar (⌘R)")
+            .accessibilityLabel("Actualizar")
+            if !model.cities.isEmpty {
+                Button { model.onOpenSatellite() } label: { Image(systemName: "map") }
+                    .frame(width: 20, height: 20)
+                    .keyboardShortcut("m")
+                    .help("Satélite y rayos (⌘M)")
+                    .accessibilityLabel("Satélite y rayos")
+            }
+            #if DEV_TOOLS
+            Menu {
+                ForEach(DemoState.all, id: \.title) { state in Button(state.title) { model.runDemo(state) } }
+                if model.isDemo {
+                    Divider()
+                    Button("Volver a los datos reales") { model.endDemo() }
+                }
+            } label: {
+                Image(systemName: "testtube.2")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help("Probar estados")
+            #endif
+            Button { model.onOpenSettings() } label: { Image(systemName: "gearshape") }
+                .frame(width: 20, height: 20)
+                .keyboardShortcut(",")
+                .help("Ajustes (⌘,)")
+                .accessibilityLabel("Ajustes")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
     }
 
     /// "● Sin alertas · actualizado hace 2 min": what Truenito knows and how fresh it is, in one line.
@@ -194,7 +175,7 @@ struct PanelView: View {
             Spacer(minLength: 0)
             Button("Activar") { model.openNotificationSettings() }.controlSize(.small)
         }
-        .card()
+        .module()
     }
 
     private var noCity: some View {
@@ -202,35 +183,107 @@ struct PanelView: View {
             Text("Elegí tu ciudad para saber si una alerta del SMN te afecta.").font(.callout)
             Button("Elegir ciudad…") { model.onOpenSettings() }
         }
-        .card()
-    }
-
-    /// Several cities: each calm one with its temperature and, if any, the forecast risk.
-    private func calm(_ calmPlaces: [PlaceStatus]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(calmPlaces) { place in
-                HStack {
-                    Text(place.city.name).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    Spacer()
-                    if let current = place.current { CompactWeather(current: current) }
-                }
-            }
-        }
-        .padding(.vertical, 4)
+        .module()
     }
 
     private var footer: some View {
         HStack {
-            Link(destination: URL(string: "https://www.smn.gob.ar/alertas")!) {
-                Label("smn.gob.ar", systemImage: "arrow.up.right.square")
-            }
+            Link("Alertas en smn.gob.ar", destination: URL(string: "https://www.smn.gob.ar/alertas")!)
             Spacer()
             Button("Salir") { NSApp.terminate(nil) }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
                 .help("Salir de Truenito (⌘Q)")
         }
         .font(.caption)
+        .foregroundStyle(.secondary)
+        .tint(.secondary)
+    }
+}
+
+/// One row per city: how it is right now. Picking one moves the alerts, map and forecast below to it.
+private struct CityList: View {
+    let places: [PlaceStatus]
+    let selected: String
+    let pick: (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 2) {
+            ForEach(places) { place in
+                let worst = groupAlerts(place.alerts).map(\.worst).max { $0.level < $1.level }
+                Button { pick(place.id) } label: {
+                    HStack(spacing: 8) {
+                        Circle().fill(worst?.level.tint ?? .clear).frame(width: 8, height: 8)
+                            .overlay(Circle().strokeBorder(worst == nil ? Color.secondary.opacity(0.5) : .clear, lineWidth: 1))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(shortName(place.city.name)).font(.body.weight(place.id == selected ? .semibold : .regular))
+                            Text(worst.map { "\($0.displayEvent) · \($0.level.name())" } ?? "Sin alertas")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 6)
+                        if let current = place.current {
+                            Image(systemName: current.symbolName).symbolRenderingMode(.multicolor)
+                            Text(current.temperatureText).monospacedDigit().frame(minWidth: 32, alignment: .trailing)
+                                .contentTransition(.numericText())
+                        }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(place.id == selected ? Color.primary.opacity(0.08) : .clear,
+                                in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(place.id == selected ? .isSelected : [])
+            }
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity)
+        .background(Module.fill, in: Module.shape)
+    }
+}
+
+/// Satellite and lightning around the city, only when there's a storm alert or lightning within 150 km.
+/// Clicking it opens the window, where the map moves and the last hour plays.
+private struct MapModule: View {
+    @ObservedObject var satellite: SatelliteModel
+    let place: PlaceStatus
+    let open: () -> Void
+
+    private var stormAlert: Bool { place.alerts.contains { $0.symbolName.contains("bolt") } }
+
+    var body: some View {
+        if let frame = satellite.latest, stormAlert || satellite.lightningNear(place.city.coordinate) {
+            Button(action: open) {
+                SatelliteMap(cities: [place.city], city: place.city, frame: frame, newestClouds: frame.moment.clouds,
+                             cloudTimes: [frame.moment.clouds], interactive: false)
+                    .allowsHitTesting(false)
+                    .frame(height: 170)
+                    .overlay(alignment: .topLeading) { caption(frame) }   // Apple's logo and legal link stay visible below
+                    .clipShape(Module.shape)
+                    .contentShape(Module.shape)
+            }
+            .buttonStyle(.plain)
+            .help("Abrir el mapa de satélite y rayos (⌘M)")
+            .accessibilityLabel("Mapa de rayos alrededor de \(shortName(place.city.name)). Abre el mapa grande.")
+        }
+    }
+
+    private func caption(_ frame: SatelliteModel.Frame) -> some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let minutes = Int(context.date.timeIntervalSince(frame.moment.lightning) / 60)
+            HStack(spacing: 5) {
+                Image(systemName: "bolt.fill").foregroundStyle(.yellow)
+                Text("Rayos · hace \(minutes) min").monospacedDigit()
+                Image(systemName: "arrow.up.forward").font(.caption2.weight(.semibold))
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.black.opacity(0.55), in: Capsule())
+            .padding(8)
+        }
     }
 }
 
@@ -276,28 +329,7 @@ private struct WeatherNow: View {
     NSWorkspace.shared.openApplication(at: app, configuration: .init())
 }
 
-/// "☀️ 31°" next to a city name when there are several; also opens Weather.
-private struct CompactWeather: View {
-    let current: CurrentWeather
-
-    var body: some View {
-        Button(action: openWeather) {
-            HStack(spacing: 4) {
-                Image(systemName: current.symbolName).symbolRenderingMode(.multicolor)
-                Text(current.temperatureText).monospacedDigit()
-                    .contentTransition(.numericText())
-                    .animation(.default, value: current.temperatureText)
-            }
-        }
-        .buttonStyle(.plain)
-        .font(.subheadline)
-        .help("\(current.summary) · Abrir en Tiempo")
-        .accessibilityLabel("\(current.temperatureText), \(current.summary)")
-    }
-}
-
-/// One phenomenon: tinted with the level in force (or the next one), with a bar of its
-/// time slots and the figures the SMN gives.
+/// One phenomenon: the level's colour only on its icon and its time bar, the rest like every module.
 private struct AlertRow: View {
     let group: AlertGroup
 
@@ -313,26 +345,29 @@ private struct AlertRow: View {
         let segments = SlotBar.segments(timeline)
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: worst.symbolName)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(level.onTint)
-                .frame(width: 30, height: 30)
+                .frame(width: 28, height: 28)
                 .background(level.tint, in: Circle())
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(worst.displayEvent).font(.headline)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(worst.displayEvent).font(.headline)
+                        Text("Alerta \(level.name())").font(.subheadline).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     if group.isShortTerm {
                         LevelBadge(text: "Ahora", level: level)
                     } else if let start = timeline.first?.start, start > now {
-                        Text(startsIn(start, now: now)).font(.caption).foregroundStyle(Self.onCard)
+                        Text(startsIn(start, now: now)).font(.caption).foregroundStyle(Color.secondary)
                     } else if let end = timeline.last?.until, let left = timeLeft(until: end, now: now) {
-                        Text("Termina \(left)").font(.caption).foregroundStyle(Self.onCard)
+                        Text("Termina \(left)").font(.caption).foregroundStyle(Color.secondary)
                             .contentTransition(.numericText(countsDown: true))
                             .animation(.default, value: left)
                     }
                 }
                 if group.isShortTerm {
-                    Text("Está ocurriendo · " + until(group.alerts.last?.expires, now: now)).font(.subheadline).foregroundStyle(Self.onCard)
+                    Text("Está ocurriendo · " + until(group.alerts.last?.expires, now: now)).font(.subheadline).foregroundStyle(Color.secondary)
                 } else if segments.count <= SlotBar.maxSegments {
                     SlotBar(segments: segments, now: now)
                         .padding(.top, 2)
@@ -344,14 +379,14 @@ private struct AlertRow: View {
                 facts
             }
         }
-        .card(tint: level.tint)
+        .module()
     }
 
     /// What sets this alert apart from others of its kind; the SMN's full text is the same template every time.
     @ViewBuilder private var facts: some View {
         if group.isShortTerm || (worst.accumulation == nil && worst.gusts == nil && !group.mentionsHail) {
             if worst.displayDescription != worst.displayEvent {
-                Text(worst.displayDescription).font(.caption).foregroundStyle(Self.onCard).fixedSize(horizontal: false, vertical: true)
+                Text(worst.displayDescription).font(.caption).foregroundStyle(Color.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } else {
             HStack(spacing: 10) {
@@ -362,7 +397,7 @@ private struct AlertRow: View {
                 if group.mentionsHail { fact("Granizo", "cloud.hail").accessibilityLabel("Posible granizo") }
             }
             .font(.caption)
-            .foregroundStyle(Self.onCard)
+            .foregroundStyle(Color.secondary)
         }
     }
 
@@ -381,9 +416,6 @@ private struct AlertRow: View {
             .joined(separator: ", luego ")
     }
 
-    /// Secondary text on the tinted card: grey would lose contrast against the level colour.
-    static let onCard = Color.primary.opacity(0.75)
-
     private func steps(_ steps: [AlertGroup.Step], now: Date) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(steps.indices, id: \.self) { i in
@@ -393,7 +425,7 @@ private struct AlertRow: View {
                     Text(step.level.name().capitalized + (inForce ? " ahora" : "")).fontWeight(inForce ? .semibold : .regular)
                     Spacer(minLength: 8)
                     Text(inForce ? until(step.until, now: now) : span(step, now: now))
-                        .monospacedDigit().foregroundStyle(inForce ? .primary : Self.onCard)
+                        .monospacedDigit().foregroundStyle(inForce ? .primary : Color.secondary)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -429,7 +461,7 @@ private struct AlertRow: View {
     return Calendar.current.component(.minute, from: date) == 0 ? formatted(date, "H") + " h" : formatted(date, "H:mm")
 }
 
-/// Time slots as coloured segments, hours without alert in grey. Each one gets the room its labels need
+/// Time slots as thin coloured segments, hours without alert in grey. Each one gets the room its labels need
 /// and shares the rest by duration, so labels never collide however short the slot is.
 private struct SlotBar: View {
     struct Segment { let level: AlertLevel?; let start: Date?; let end: Date? }
@@ -472,18 +504,13 @@ private struct SlotBar: View {
                 }
             }
             .font(.caption2.monospacedDigit())
-            .foregroundStyle(AlertRow.onCard)
+            .foregroundStyle(Color.secondary)
         }
-        .frame(height: 35)
+        .frame(height: 22)
     }
 
     private func bar(_ level: AlertLevel?) -> some View {
-        Text(level?.name().capitalized ?? "—")
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(level?.onTint ?? .secondary)
-            .frame(maxWidth: .infinity)
-            .frame(height: 18)
-            .background(level?.tint ?? Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        Capsule().fill(level?.tint ?? Color.primary.opacity(0.1)).frame(height: 5)
     }
 
     private func widths(in total: CGFloat) -> [CGFloat] {
@@ -505,28 +532,6 @@ private struct SlotBar: View {
     private func label(_ date: Date, after previous: Date?) -> String {
         if let previous, Calendar.current.isDate(onMinute(date), inSameDayAs: onMinute(previous)) { return clock(date) }
         return "\(day(date, now: now)) \(clock(date))"
-    }
-}
-
-/// The SMN's advice, once per phenomenon for the whole panel: it is the same text in every city.
-private struct Advice: View {
-    let alerts: [CAPAlert]
-    @State private var expanded = false
-
-    var body: some View {
-        DisclosureGroup("Qué hacer", isExpanded: $expanded) {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(alerts) { alert in
-                    if alerts.count > 1 { Text(alert.displayEvent).font(.callout.weight(.semibold)) }
-                    ForEach(alert.instructionSteps, id: \.self) { step in
-                        Label(step, systemImage: "checkmark").font(.callout).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .padding(.top, 4)
-        }
-        .disclosureGroupStyle(RowDisclosure())
-        .font(.callout)
     }
 }
 
@@ -554,128 +559,79 @@ private extension String {
     var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-/// Our reading of the forecast, in one card: the next 24 hours or the coming days, for one city at a time.
-/// Its blue scale keeps the estimate apart from the SMN's yellow, orange and red.
-struct ForecastSection: View {
-    enum Span { case hours, days }
-
-    let places: [PlaceStatus]
-    /// With several cities in the panel, say whose forecast this is even when there's only one to pick.
-    var namesCity = false
-    @State var span = Span.hours
-    @State private var chosen: String?
-
-    /// The first city with an alert, since that's the one being looked at.
-    private var place: PlaceStatus {
-        places.first { $0.id == chosen } ?? places.first { !$0.alerts.isEmpty } ?? places[0]
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(namesCity && places.count == 1 ? "Pronóstico · \(shortName(place.city.name))" : "Pronóstico estimado")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                Picker("Período", selection: $span) {
-                    Text("24 h").tag(Span.hours)
-                    Text("Próximos días").tag(Span.days)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .controlSize(.small)
-                .fixedSize()
-            }
-            if places.count > 1 {
-                Picker("Ciudad", selection: Binding(get: { place.id }, set: { chosen = $0 })) {
-                    ForEach(places) { Text($0.city.name).tag($0.id) }
-                }
-                .labelsHidden()
-                .controlSize(.small)
-            }
-            switch span {
-            // No model count next to an alert: "other models don't see it" must not talk anyone out of it.
-            case .hours: NextHours(hours: place.hours, models: place.alerts.isEmpty ? place.models : nil)
-            case .days: days
-            }
-        }
-        .card()
-        .help("Lo calcula Truenito con el pronóstico de Open-Meteo. No es una alerta oficial.")
-    }
-
-    @ViewBuilder private var days: some View {
-        let forecast = place.forecast
-        let days = forecast?.days.filter { $0.date > .now } ?? []
-        if let forecast, !days.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                ForEach(days) { day in
-                    DayRow(day: day, hours: forecast.points(of: day), models: place.models,
-                           // Past the third day the hour is a guess; only the trend is worth saying.
-                           precise: day.date < Date().addingTimeInterval(3 * 24 * 3600))
-                    if day != days.last { Divider() }
-                }
-            }
-            .font(.callout)
-        } else {
-            Text("Todavía no llegó el pronóstico.").font(.callout).foregroundStyle(.secondary)
-        }
-    }
-}
-
-/// The risk of the next 24 hours in one sentence and a bar per hour.
-private struct NextHours: View {
-    let hours: [HourPoint]
-    let models: ModelRuns?
+/// Our reading of the forecast for the city picked: a strip of the next hours and the coming days.
+/// It's an estimate, so it stays quiet next to an SMN alert and uses its own blue, never the alert colours.
+struct ForecastModule: View {
+    let place: PlaceStatus
 
     var body: some View {
         let now = Date()
-        VStack(alignment: .leading, spacing: 6) {
-            if let outlook = Outlook(hours) {
+        let days = place.forecast.map { f in f.days.filter { $0.date > now }.prefix(4).map { ($0, f.points(of: $0)) } } ?? []
+        VStack(alignment: .leading, spacing: 10) {
+            // No estimate next to an alert: "the model sees less" must not talk anyone out of it.
+            if place.alerts.isEmpty, let outlook = Outlook(place.hours) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(outlook.title(now: now)).font(.headline).fixedSize(horizontal: false, vertical: true)
-                    Text(outlook.detail(now: now)).font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Label { Text(outlook.title(now: now)) } icon: { Circle().fill(Risk.high.tint).frame(width: 7, height: 7) }
+                        .font(.subheadline.weight(.semibold))
+                    Text(outlook.detail(now: now)).font(.caption).foregroundStyle(.secondary)
                 }
-                if let agreement = models?.agreement(with: outlook) {
-                    Text(agreement.text + ".").font(.subheadline).foregroundStyle(.secondary)
-                        .help("Compara el pronóstico principal con los modelos GFS, ECMWF e ICON.")
-                }
-                chart.help("Celeste: riesgo bajo · azul: moderado · índigo: alto")
-            } else if hours.isEmpty {
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            if place.hours.isEmpty && days.isEmpty {
                 Text("Todavía no llegó el pronóstico.").font(.callout).foregroundStyle(.secondary)
-            } else {
-                Text("Sin riesgo en las próximas 24 h").font(.headline)
             }
-            if !totals.isEmpty { Text(totals).font(.caption).foregroundStyle(.secondary) }
-        }
-    }
-
-    private var chart: some View {
-        Chart(hours) { h in
-            BarMark(x: .value("Hora", h.date, unit: .hour), y: .value("Riesgo", h.risk == .none ? 0.2 : Double(h.risk.rawValue)),
-                    width: .ratio(0.8))
-                .foregroundStyle(h.risk.tint)
-                .cornerRadius(2)
-        }
-        .chartYScale(domain: 0...3)
-        .chartYAxis(.hidden)
-        .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { value in
-                // A label on the last two hours would be cut off by the card's edge.
-                if let date = value.as(Date.self), let last = hours.last?.date, date <= last.addingTimeInterval(-2 * 3600) {
-                    AxisValueLabel(formatted(date, "H") + " h")
+            if !place.hours.isEmpty { HourStrip(hours: place.hours) }
+            if !days.isEmpty {
+                if !place.hours.isEmpty { Divider() }
+                VStack(spacing: 6) {
+                    ForEach(days, id: \.0.id) { day, hours in
+                        DayRow(day: day, hours: hours, models: place.alerts.isEmpty ? place.models : nil,
+                               // Past the third day the hour is a guess; only the trend is worth saying.
+                               precise: day.date < now.addingTimeInterval(3 * 24 * 3600))
+                    }
                 }
+                .font(.callout)
             }
         }
-        .frame(height: 56)
-        .accessibilityHidden(true)          // the sentence above says it
+        .module()
+        .help("Pronóstico de Open-Meteo leído por Truenito. No es una alerta oficial.")
+    }
+}
+
+/// Every 3 hours for the next day: the sky and how much rain, in blue when it's a risk.
+private struct HourStrip: View {
+    let hours: [HourPoint]
+
+    var body: some View {
+        let picked = Array(hours.enumerated().filter { $0.offset % 3 == 0 }.map(\.element).prefix(8))
+        HStack(spacing: 0) {
+            ForEach(picked.indices, id: \.self) { i in
+                let h = picked[i]
+                VStack(spacing: 5) {
+                    Text(i == 0 ? "Ahora" : formatted(h.date, "H") + " h").font(.caption2).foregroundStyle(.secondary)
+                    Image(systemName: symbol(h)).symbolRenderingMode(.multicolor).font(.system(size: 15)).frame(height: 18)
+                    Text(rain(h)).font(.caption2.weight(h.risk >= .moderate ? .semibold : .regular))
+                        .foregroundStyle(h.risk >= .moderate ? Risk.high.tint : .secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .monospacedDigit()
     }
 
-    /// "Lluvia: 4 mm en total · Ráfagas de hasta 43 km/h", only what's worth mentioning.
-    private var totals: String {
-        let rain = hours.map(\.precipitation).reduce(0, +), gust = hours.map(\.gust).max() ?? 0
-        return [rain >= 1 ? "Lluvia: \(Int(rain.rounded())) mm en total" : nil,
-                gust >= 40 ? "Ráfagas de hasta \(Int(gust.rounded())) km/h" : nil]
-            .compactMap { $0 }.joined(separator: " · ")
+    /// Rain over the 3 hours that column stands for.
+    private func rain(_ h: HourPoint) -> String {
+        let i = hours.firstIndex(of: h) ?? 0
+        let mm = hours[i..<min(i + 3, hours.count)].map(\.precipitation).reduce(0, +)
+        return mm >= 1 ? "\(Int(mm.rounded())) mm" : " "
+    }
+
+    private func symbol(_ h: HourPoint) -> String {
+        guard let code = h.weatherCode else { return "cloud" }
+        let hour = Calendar.current.component(.hour, from: h.date)
+        return CurrentWeather(temperature: 0, weatherCode: code, isDay: (7..<20).contains(hour),
+                              todayMax: nil, todayMin: nil).symbolName
     }
 }
 
@@ -691,19 +647,16 @@ private struct DayRow: View {
             HStack(spacing: 6) {
                 Text(name).frame(width: 76, alignment: .leading)
                 Image(systemName: symbol).symbolRenderingMode(.multicolor).frame(width: 22)
-                if let outlook {
-                    RoundedRectangle(cornerRadius: 2).fill(outlook.risk.tint).frame(width: 8, height: 8)
-                    Text(outlook.risk.name.capitalized)
-                } else if rain >= 1 {
-                    Text("\(Int(rain.rounded())) mm").foregroundStyle(.secondary)
-                }
+                if rain >= 1 { Text("\(Int(rain.rounded())) mm").foregroundStyle(.secondary) }
                 Spacer(minLength: 4)
                 if let min = day.min { Text("\(Int(min.rounded()))°").foregroundStyle(.secondary) }
                 if let max = day.max { Text("\(Int(max.rounded()))°").fontWeight(.semibold).frame(width: 30, alignment: .trailing) }
             }
             .monospacedDigit()
             if let outlook, outlook.risk >= .moderate {
-                Text(detail(outlook)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Label { Text(detail(outlook)) } icon: { Circle().fill(outlook.risk.tint).frame(width: 6, height: 6) }
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .help(agreement(outlook)?.text ?? "")
             }
         }
         .accessibilityElement(children: .combine)
@@ -720,15 +673,17 @@ private struct DayRow: View {
         CurrentWeather(temperature: 0, weatherCode: day.weatherCode ?? -1, isDay: true, todayMax: nil, todayMin: nil).symbolName
     }
 
+    /// "Riesgo moderado de tormenta, de 16 a 19 h".
     private func detail(_ o: Outlook) -> String {
-        let what = "\(o.reason.capitalizedFirst)" + (precise ? ", \(o.hoursOfDay().lowercased())" : ", horario a confirmar")
-        let agreement = precise ? models?.agreement(with: o)
-                                : models?.agreement(from: day.date, to: day.date.addingTimeInterval(24 * 3600))
-        return [what, agreement?.text].compactMap { $0 }.joined(separator: " · ")
+        "Riesgo \(o.risk.name) de \(o.reason)" + (precise ? ", \(o.hoursOfDay().lowercased())" : ", horario a confirmar")
+    }
+
+    private func agreement(_ o: Outlook) -> Agreement? {
+        precise ? models?.agreement(with: o) : models?.agreement(from: day.date, to: day.date.addingTimeInterval(24 * 3600))
     }
 }
 
-private extension Risk {
+extension Risk {
     var tint: Color {
         switch self {
         case .none: .primary.opacity(0.12)
@@ -739,41 +694,15 @@ private extension Risk {
     }
 }
 
-/// Opens by clicking anywhere on the row; the system style only reacts to its small arrow.
-private struct RowDisclosure: DisclosureGroupStyle {
-    private static let margin: CGFloat = 10          // same as the card padding, so its edges count too
-
-    func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button { configuration.isExpanded.toggle() } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
-                        .frame(width: 10)
-                        .accessibilityHidden(true)
-                    configuration.label
-                    Spacer(minLength: 0)
-                }
-                .padding(Self.margin)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(-Self.margin)
-            .accessibilityValue(configuration.isExpanded ? "abierto" : "cerrado")
-            if configuration.isExpanded { configuration.content }
-        }
-    }
+/// The one look every block of the panel shares, like the modules of Control Center.
+enum Module {
+    static let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    static let fill = Color.primary.opacity(0.055)
 }
 
 extension View {
-    /// Rounded, subtly filled container used for every block in the panel; alerts pass their level colour.
-    func card(tint: Color? = nil) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        return padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint.map { $0.opacity(0.13) } ?? Color.primary.opacity(0.055), in: shape)
-            .overlay(shape.strokeBorder(tint?.opacity(0.35) ?? .clear, lineWidth: 1))
+    func module() -> some View {
+        padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Module.fill, in: Module.shape)
     }
 }
 

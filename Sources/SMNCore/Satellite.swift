@@ -132,6 +132,19 @@ public enum Satellite {
         return (byte(r), byte(g), byte(b), UInt8((alpha * 255).rounded()))
     }
 
+    /// Whether SLIDER shows lightning within `km` of a place: the panel shows its map only then.
+    public static func lightning(near c: Coordinate, km: Double, energy: (Double, Double) -> UInt8) -> Bool {
+        let step = 8.0                                            // km; GLM's own grid
+        let lat = c.lat * .pi / 180
+        for dy in stride(from: -km, through: km, by: step) {
+            for dx in stride(from: -km, through: km, by: step) where dx * dx + dy * dy <= km * km {
+                let p = diskPixel(Coordinate(lat: c.lat + dy / 111.2, lon: c.lon + dx / (111.2 * cos(lat))))
+                if energy(p.x, p.y) >= 40 { return true }
+            }
+        }
+        return false
+    }
+
     // MARK: - The last hour
 
     public struct Moment: Equatable, Sendable {

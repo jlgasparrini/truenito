@@ -48,6 +48,13 @@ struct SatelliteTests {
         #expect(pixels[(lit[0] * 100 + col) * 4] > 200)              // red
     }
 
+    @Test func findsLightningNearAPlace() {
+        let storm = Satellite.diskPixel(Coordinate(lat: -33.13, lon: -63.2))         // ~107 km east of Río Cuarto
+        let energy: (Double, Double) -> UInt8 = { x, y in hypot(x - storm.x, y - storm.y) < 2 ? 200 : 0 }
+        #expect(Satellite.lightning(near: riocuarto, km: 150, energy: energy))
+        #expect(!Satellite.lightning(near: riocuarto, km: 60, energy: energy))
+    }
+
     @Test func matchesLightningToCloudsForTheLastHour() {
         let base = iso.date(from: "2026-12-18T03:00:00Z")!
         let clouds = (0...8).map { base + Double($0) * 600 }                       // 03:00 to 04:20

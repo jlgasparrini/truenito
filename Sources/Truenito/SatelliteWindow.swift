@@ -4,8 +4,8 @@ import MapKit
 import SMNCore
 import SwiftUI
 
-/// Finds the newest clouds and lightning while the window is open, and paints the lightning for the map.
-/// The cloud tiles are loaded by the map itself, only for the part on screen.
+/// Finds the newest clouds and lightning while the panel or the window is open, and paints the lightning
+/// for the map. The cloud tiles are loaded by the map itself, only for the part on screen.
 @MainActor
 final class SatelliteModel: ObservableObject {
     struct Frame { let moment: Satellite.Moment; let lightning: CGImage }
@@ -16,7 +16,21 @@ final class SatelliteModel: ObservableObject {
     @Published private(set) var failed = false
 
     private var hourMoments: [Satellite.Moment] = []
+    private var latestTiles: [Satellite.Tile: [UInt8]] = [:]
+    private var loaded: Date?
     private let http = URLSessionHTTPClient()
+
+    /// For the panel: a new frame comes every 10 minutes, so opening it more often reuses the last one.
+    func loadIfStale() async {
+        guard loaded.map({ Date().timeIntervalSince($0) > 300 }) ?? true else { return }
+        await load()
+    }
+
+    /// Whether there was lightning within 150 km of a place in the newest frame.
+    func lightningNear(_ c: Coordinate) -> Bool {
+        let tiles = latestTiles
+        return Satellite.lightning(near: c, km: 150) { Self.energy(tiles, $0, $1) }
+    }
 
     func load() async {
         do {
@@ -25,8 +39,11 @@ final class SatelliteModel: ObservableObject {
             let clouds = Satellite.cloudTimes(inDomains: String(decoding: try await cloudXML, as: UTF8.self))
             let (newest, hour) = Satellite.moments(clouds: clouds, lightning: Satellite.lightningTimes(inJSON: try await lightningJSON))
             guard let newest else { throw FetchError.emptyFeed }
-            if latest?.moment != newest { latest = Frame(moment: newest, lightning: try await lightning(at: newest.lightning)) }
-            (hourMoments, failed) = (hour, false)
+            if latest?.moment != newest {
+                let (image, tiles) = try await lightning(at: newest.lightning)
+                (latest, latestTiles) = (Frame(moment: newest, lightning: image), tiles)
+            }
+            (hourMoments, failed, loaded) = (hour, false, .now)
         } catch {
             if !Task.isCancelled { failed = true }           // an earlier frame stays, with its time
         }
@@ -37,7 +54,7 @@ final class SatelliteModel: ObservableObject {
         defer { isLoadingHour = false }
         var frames: [Frame] = []
         for moment in hourMoments {
-            if let image = try? await lightning(at: moment.lightning) { frames.append(Frame(moment: moment, lightning: image)) }
+            if let (image, _) = try? await lightning(at: moment.lightning) { frames.append(Frame(moment: moment, lightning: image)) }
             if Task.isCancelled { return }
         }
         if frames.count > 1 { hour = frames } else { failed = true }
@@ -46,14 +63,14 @@ final class SatelliteModel: ObservableObject {
     func clearHour() { hour = [] }
 
     /// Two small tiles of the disk (~25 KB each), redrawn on the map's projection.
-    private func lightning(at time: Date) async throws -> CGImage {
+    private func lightning(at time: Date) async throws -> (CGImage, [Satellite.Tile: [UInt8]]) {
         var tiles: [Satellite.Tile: [UInt8]] = [:]
         for tile in Satellite.tiles(for: .argentina) {
             let data = try await http.data(from: Satellite.lightningTileURL(time: time, tile))
             tiles[tile] = await Task.detached { Self.opacity(data) }.value
         }
         guard let image = await Task.detached(operation: { [tiles] in Self.paint(tiles) }).value else { throw FetchError.emptyFeed }
-        return image
+        return (image, tiles)
     }
 
     /// The tile's alpha channel, which grows with the lightning.
@@ -71,19 +88,21 @@ final class SatelliteModel: ObservableObject {
         return drawn ? alpha : nil
     }
 
-    nonisolated private static func paint(_ tiles: [Satellite.Tile: [UInt8]]) -> CGImage? {
+    /// SLIDER's opacity at a disk pixel, bilinear so the 4 km grid doesn't show as squares when zooming in.
+    nonisolated private static func energy(_ tiles: [Satellite.Tile: [UInt8]], _ x: Double, _ y: Double) -> UInt8 {
         let size = Satellite.tileSize
         func at(_ x: Int, _ y: Int) -> Double {
             guard x >= 0, y >= 0, let tile = tiles[Satellite.Tile(row: y / size, col: x / size)] else { return 0 }
             return Double(tile[(y % size) * size + x % size])
         }
-        // Bilinear, so the 4 km grid doesn't show as squares when zooming in.
-        let (pixels, height) = Satellite.lightningImage(.argentina, width: 560) { x, y in
-            let fx = x - 0.5, fy = y - 0.5, x0 = Int(fx.rounded(.down)), y0 = Int(fy.rounded(.down))
-            let tx = fx - Double(x0), ty = fy - Double(y0)
-            let top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx, bottom = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx
-            return UInt8(min(255, top * (1 - ty) + bottom * ty))
-        }
+        let fx = x - 0.5, fy = y - 0.5, x0 = Int(fx.rounded(.down)), y0 = Int(fy.rounded(.down))
+        let tx = fx - Double(x0), ty = fy - Double(y0)
+        let top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx, bottom = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx
+        return UInt8(min(255, top * (1 - ty) + bottom * ty))
+    }
+
+    nonisolated private static func paint(_ tiles: [Satellite.Tile: [UInt8]]) -> CGImage? {
+        let (pixels, height) = Satellite.lightningImage(.argentina, width: 560) { energy(tiles, $0, $1) }
         guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
         return CGImage(width: 560, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 560 * 4,
                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
@@ -93,7 +112,7 @@ final class SatelliteModel: ObservableObject {
 
 struct SatelliteView: View {
     let cities: [City]
-    @StateObject var model = SatelliteModel()
+    @ObservedObject var model: SatelliteModel
     @State private var chosen: String?
     @State private var playing = false
     @State private var index = 0
@@ -215,6 +234,8 @@ struct SatelliteMap: NSViewRepresentable {
     let frame: SatelliteModel.Frame
     let newestClouds: Date?                                  // stays visible underneath, so a missing tile isn't a hole
     let cloudTimes: [Date]                                   // kept loaded, so the last hour plays smoothly
+    /// The panel's small map only shows; the window's can be moved and zoomed.
+    var interactive = true
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -223,8 +244,10 @@ struct SatelliteMap: NSViewRepresentable {
         map.delegate = context.coordinator
         map.appearance = NSAppearance(named: .darkAqua)
         map.pointOfInterestFilter = .excludingAll
-        map.showsZoomControls = true
-        map.showsScale = true
+        map.showsZoomControls = interactive
+        map.showsScale = interactive
+        map.isZoomEnabled = interactive
+        map.isScrollEnabled = interactive
         map.showsCompass = false
         map.isRotateEnabled = false
         map.isPitchEnabled = false
@@ -251,7 +274,8 @@ struct SatelliteMap: NSViewRepresentable {
         func update(_ map: MKMapView, _ view: SatelliteMap) {
             if centered != view.city.id {
                 let c = CLLocationCoordinate2D(latitude: view.city.coordinate.lat, longitude: view.city.coordinate.lon)
-                map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: 780_000, longitudinalMeters: 1_040_000), animated: centered != nil)
+                let size = view.interactive ? (780_000.0, 1_040_000.0) : (240_000.0, 440_000.0)
+                map.setRegion(MKCoordinateRegion(center: c, latitudinalMeters: size.0, longitudinalMeters: size.1), animated: centered != nil)
                 if let ring { map.removeOverlay(ring) }
                 ring = MKCircle(center: c, radius: 100_000)
                 map.addOverlay(ring!, level: .aboveRoads)
@@ -428,10 +452,10 @@ final class LightningRenderer: MKOverlayRenderer, @unchecked Sendable {
 final class SatelliteWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
-    func show(_ cities: [City]) {
+    func show(_ cities: [City], _ model: SatelliteModel) {
         guard !cities.isEmpty else { return }
         if window == nil {
-            let host = NSHostingController(rootView: SatelliteView(cities: cities))
+            let host = NSHostingController(rootView: SatelliteView(cities: cities, model: model))
             host.sizingOptions = .preferredContentSize
             let w = NSWindow(contentViewController: host)
             w.title = "Satélite y rayos"

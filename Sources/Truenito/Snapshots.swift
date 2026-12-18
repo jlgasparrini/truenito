@@ -37,7 +37,7 @@ enum Snapshots {
                 }
             }
         }.padding(14), to: dir, name: "menubar-frames")
-        render(ForecastSection(places: model.places, span: .days).frame(width: 312).padding(14)
+        render(ForecastModule(place: model.places[0]).frame(width: 312).padding(14)
             .environment(\.locale, Locale(identifier: "es_AR")), to: dir, name: "days")
         // The satellite map draws its tiles live, so it isn't here: open it with `-openSatellite YES`.
         for tab in SettingsView.Tab.allCases {

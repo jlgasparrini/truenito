@@ -48,6 +48,10 @@ final class AppModel: ObservableObject {
     /// Opens the Settings window.
     var onOpenSettings: () -> Void = {}
     var onOpenSatellite: () -> Void = {}
+    /// Shared by the panel's small map and the window, so they download each frame once.
+    let satellite = SatelliteModel()
+    /// The small map exists only while the panel is open.
+    @Published var panelVisible = false
 
     #if DEV_TOOLS
     @Published private(set) var demo: (alerts: [CAPAlert], hours: [HourPoint], otherCity: Bool)?
