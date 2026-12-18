@@ -110,27 +110,39 @@ final class SatelliteModel: ObservableObject {
     }
 }
 
+/// The big map: your cities on the side, the map in the middle and the last hour along the bottom.
 struct SatelliteView: View {
-    let cities: [City]
+    @EnvironmentObject private var app: AppModel
     @ObservedObject var model: SatelliteModel
-    @State private var chosen: String?
+    @State private var selection: String?
     @State private var playing = false
     @State private var index = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var city: City { cities.first { $0.id == chosen } ?? cities[0] }
+    private var places: [PlaceStatus] { app.places }
+    /// The one picked, or else the one with the worst alert, or else the first.
+    private var place: PlaceStatus? {
+        places.first { $0.id == selection }
+            ?? places.filter { !$0.alerts.isEmpty }.max { (mostSevere($0.alerts)?.level ?? .yellow) < (mostSevere($1.alerts)?.level ?? .yellow) }
+            ?? places.first
+    }
     private var shown: SatelliteModel.Frame? {
         model.hour.indices.contains(index) ? model.hour[index] : model.latest
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            picture
-            controls
-            legend
+        HStack(spacing: 0) {
+            sidebar
+                .frame(width: 230)
+                .background(SidebarMaterial())
+            Divider()
+            VStack(spacing: 0) {
+                picture
+                Divider()
+                timeline
+            }
         }
-        .padding(14)
-        .frame(width: 668)
+        .frame(minWidth: 860, minHeight: 560)
         .environment(\.locale, Locale(identifier: "es_AR"))
         .task {
             while !Task.isCancelled {
@@ -144,7 +156,7 @@ struct SatelliteView: View {
             index = 0
             await model.loadHour()
             guard !model.hour.isEmpty else { if !Task.isCancelled { playing = false }; return }
-            // With Reduce Motion the slider below steps through the frames by hand.
+            // With Reduce Motion it stays put: the times along the bottom step through it by hand.
             while !Task.isCancelled, !reduceMotion {
                 try? await Task.sleep(for: .milliseconds(index == model.hour.count - 1 ? 1500 : 600))
                 if !Task.isCancelled { index = (index + 1) % model.hour.count }
@@ -152,11 +164,48 @@ struct SatelliteView: View {
         }
     }
 
-    private var picture: some View {
+    // MARK: Sidebar
+
+    private var sidebar: some View {
+        List(selection: Binding(get: { place?.id }, set: { selection = $0 })) {
+            Section("Tus ciudades") {
+                ForEach(places) { place in CityRow(place: place).tag(place.id) }
+            }
+        }
+        .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .safeAreaInset(edge: .bottom) { legend }
+    }
+
+    private var legend: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                LinearGradient(colors: [.green, .yellow, .red], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 44, height: 6).clipShape(Capsule()).accessibilityHidden(true)
+                Text("Rayos, de poca a mucha actividad")
+            }
+            Text("Llegan 20 a 30 minutos tarde: si ves o escuchás la tormenta, guiate por eso.")
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Link("Nubes: NASA GIBS", destination: URL(string: "https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api")!)
+                Link("Rayos: CIRA/RAMMB · GLM", destination: URL(string: "https://slider.cira.colostate.edu/?sat=goes-19&sec=full_disk")!)
+                Link("Radares del SMN", destination: URL(string: "https://www.smn.gob.ar/radar")!)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .tint(.secondary)
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Map
+
+    @ViewBuilder private var picture: some View {
         ZStack {
             Color.black
-            if let shown {
-                SatelliteMap(cities: cities, city: city, frame: shown, newestClouds: model.latest?.moment.clouds,
+            if let shown, let place {
+                SatelliteMap(cities: places.map(\.city), city: place.city, frame: shown, newestClouds: model.latest?.moment.clouds,
                              cloudTimes: model.hour.isEmpty ? [shown.moment.clouds] : model.hour.map(\.moment.clouds))
             } else if model.failed {
                 VStack(spacing: 8) {
@@ -168,60 +217,86 @@ struct SatelliteView: View {
                 ProgressView("Bajando la imagen…").tint(.white).foregroundStyle(.white)
             }
         }
-        .frame(width: 640, height: 480)
         .environment(\.colorScheme, .dark)
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .accessibilityLabel("Mapa satelital con rayos alrededor de \(city.name)")
+        .accessibilityLabel("Mapa satelital con rayos alrededor de \(place.map { shortName($0.city.name) } ?? "tu ciudad")")
     }
 
-    private var controls: some View {
-        HStack(spacing: 10) {
-            if cities.count > 1 {
-                Picker("Ciudad", selection: Binding(get: { city.id }, set: { chosen = $0 })) {
-                    ForEach(cities) { Text(shortName($0.name)).tag($0.id) }
-                }
-                .labelsHidden()
-                .fixedSize()
-            }
+    // MARK: Timeline
+
+    /// Play, the moments of the last hour as steps you can click, and how old the one shown is.
+    private var timeline: some View {
+        HStack(spacing: 12) {
             Button { playing.toggle() } label: {
-                Label(playing ? "Detener" : "Ver la última hora", systemImage: playing ? "stop.fill" : "play.fill")
+                Image(systemName: playing ? "stop.fill" : "play.fill").frame(width: 14)
             }
             .disabled(model.latest == nil)
+            .help(playing ? "Detener" : "Ver la última hora")
+            .accessibilityLabel(playing ? "Detener" : "Ver la última hora")
             if model.isLoadingHour {
-                ProgressView().controlSize(.small).accessibilityLabel("Bajando la última hora")
-            } else if reduceMotion, model.hour.count > 1 {
-                Slider(value: Binding(get: { Double(index) }, set: { index = Int($0) }), in: 0...Double(model.hour.count - 1), step: 1)
-                    .frame(width: 140).accessibilityLabel("Momento")
+                ProgressView().controlSize(.small)
+                Text("Bajando la última hora…").foregroundStyle(.secondary)
+            } else if model.hour.count > 1 {
+                HStack(spacing: 2) {
+                    ForEach(model.hour.indices, id: \.self) { i in
+                        Button { index = i } label: {
+                            Text(formatted(model.hour[i].moment.clouds, "HH:mm")).monospacedDigit()
+                                .padding(.horizontal, 7).padding(.vertical, 3)
+                                .background(i == index ? Color.accentColor.opacity(0.25) : .clear, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(i == index ? .primary : .secondary)
+                    }
+                }
+            } else {
+                Text("Última hora").foregroundStyle(.secondary)
             }
             Spacer()
             if let shown {
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     let minutes = Int(context.date.timeIntervalSince(shown.moment.lightning) / 60)
                     Text("Nubes \(formatted(shown.moment.clouds, "HH:mm")) · rayos \(formatted(shown.moment.lightning, "HH:mm")) · hace \(minutes) min")
-                        .monospacedDigit()
+                        .monospacedDigit().foregroundStyle(.secondary)
                 }
             }
         }
+        .font(.callout)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
+}
 
-    private var legend: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                LinearGradient(colors: [.green, .yellow, .red], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: 60, height: 8).clipShape(Capsule()).accessibilityHidden(true)
-                Text("Rayos: de verde (poca actividad) a rojo (mucha). Llegan 20 a 30 minutos tarde: si ves o escuchás la tormenta, guiate por eso.")
-                    .fixedSize(horizontal: false, vertical: true)
+/// The translucent sidebar background of macOS apps.
+private struct SidebarMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        return view
+    }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// A city in the sidebar: how it is right now, like in the panel.
+private struct CityRow: View {
+    let place: PlaceStatus
+
+    var body: some View {
+        let worst = groupAlerts(place.alerts).map(\.worst).max { $0.level < $1.level }
+        HStack(spacing: 8) {
+            Circle().fill(worst?.level.tint ?? .clear).frame(width: 8, height: 8)
+                .overlay(Circle().strokeBorder(worst == nil ? Color.secondary.opacity(0.5) : .clear, lineWidth: 1))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(shortName(place.city.name))
+                Text(worst.map { "\($0.displayEvent) · \($0.level.name())" } ?? "Sin alertas")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            HStack {
-                Link("Nubes: NASA GIBS · GOES-19", destination: URL(string: "https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api")!)
-                Text("·")
-                Link("Rayos: CIRA/RAMMB · GLM", destination: URL(string: "https://slider.cira.colostate.edu/?sat=goes-19&sec=full_disk")!)
-                Spacer()
-                Link("Radares del SMN", destination: URL(string: "https://www.smn.gob.ar/radar")!)
+            Spacer(minLength: 4)
+            if let current = place.current {
+                Text(current.temperatureText).monospacedDigit().foregroundStyle(.secondary)
             }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .padding(.vertical, 2)
     }
 }
 
@@ -452,17 +527,18 @@ final class LightningRenderer: MKOverlayRenderer, @unchecked Sendable {
 final class SatelliteWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
 
-    func show(_ cities: [City], _ model: SatelliteModel) {
-        guard !cities.isEmpty else { return }
+    func show(_ app: AppModel) {
+        guard !app.cities.isEmpty else { return }
         if window == nil {
-            let host = NSHostingController(rootView: SatelliteView(cities: cities, model: model))
-            host.sizingOptions = .preferredContentSize
+            let host = NSHostingController(rootView: SatelliteView(model: app.satellite).environmentObject(app))
             let w = NSWindow(contentViewController: host)
             w.title = "Satélite y rayos"
-            w.styleMask = [.titled, .closable, .miniaturizable]
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.isReleasedWhenClosed = false
             w.delegate = self
-            w.center()
+            w.setContentSize(NSSize(width: 980, height: 640))
+            if !w.setFrameUsingName("Satellite") { w.center() }
+            w.setFrameAutosaveName("Satellite")
             window = w
         }
         NSApp.activate(ignoringOtherApps: true)

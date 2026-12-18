@@ -1,9 +1,7 @@
-# 2.5.0
+# 2.6.0
 
-**Panel renovado**
+**Mapa grande con barra lateral**
 
-- Todo el panel usa un mismo estilo de módulo, más cerca de los de macOS. Las alertas ya no pintan la tarjeta entera: el color queda en el ícono y en una barra fina con los tramos.
-- **Mapa de rayos en el panel:** con una alerta de tormenta o rayos a menos de 150 km, aparece un mapa chico con las nubes y los rayos alrededor de tu ciudad. Tocalo, o apretá ⌘M, para abrir el mapa grande.
-- **Varias ciudades:** una lista dice cómo está cada una. Elegís una y las alertas, el mapa y el pronóstico la siguen. Ya no hay menú de ciudad.
-- **Pronóstico:** el gráfico de barras dio paso a una franja con el cielo y la lluvia cada 3 horas, y los próximos 4 días. Con una alerta del SMN no muestra la frase de riesgo, para no competir con ella.
-- Se fue "Qué hacer": eran consejos fijos que no cambiaban con la alerta. Las notificaciones los siguen incluyendo.
+- La ventana de Satélite y rayos tiene tus ciudades al costado, cada una con su alerta y su temperatura. Elegís una y el mapa va hacia ella.
+- Abajo están los momentos de la última hora: con ▶ se animan, y tocando una hora vas directo a ese momento.
+- La ventana se puede agrandar y recuerda su tamaño y lugar.

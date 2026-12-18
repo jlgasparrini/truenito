@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.onOpenPanel = { [unowned self] in statusItem.showPopover() }
         model.onSilence = { [unowned self] in statusItem.stopAlarm() }
         model.onOpenSettings = { [unowned self] in settings.show() }
-        model.onOpenSatellite = { [unowned self] in satellite.show(model.cities, model.satellite) }
+        model.onOpenSatellite = { [unowned self] in satellite.show(model) }
         _ = statusItem
         model.start()
         #if DEV_TOOLS
@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let n = UserDefaults.standard.string(forKey: "demoState").flatMap(Int.init), DemoState.all.indices.contains(n) {
             model.runDemo(DemoState.all[n], announce: false)
         }
-        if UserDefaults.standard.bool(forKey: "openSatellite") { satellite.show(model.cities, model.satellite) }
+        if UserDefaults.standard.bool(forKey: "openSatellite") { satellite.show(model) }
         if UserDefaults.standard.bool(forKey: "openPanel") { statusItem.showPopover() }
         #endif
     }

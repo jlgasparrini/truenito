@@ -21,7 +21,7 @@ Necesita macOS 13 o superior. Funciona en Mac con Intel y con Apple silicon.
 - **Aviso anticipado:** si el pronóstico marca riesgo moderado o alto, te lo dice a las 8 h o la noche anterior, aunque el SMN no haya emitido una alerta. Se puede apagar.
 - **Notificación** que dice cuándo es más probable y qué hacer, con dos botones: **Ver detalles** abre el panel y **Silenciar** corta el parpadeo y el sonido.
 - **Pronóstico estimado:** cada 3 horas, el cielo y la lluvia de las próximas 24 h, y los próximos 4 días con su temperatura. Sin alerta, una frase avisa si hay riesgo ("Riesgo moderado de tormenta desde las 14 h"); con una alerta del SMN no aparece, para no competir con ella.
-- **Satélite y rayos:** con una alerta de tormenta o rayos a menos de 150 km, el panel muestra un mapa chico con las nubes y los rayos alrededor de tu ciudad. Tocándolo (o con ⌘M) se abre el mapa grande, que se arrastra, se acerca y anima la última hora.
+- **Satélite y rayos:** con una alerta de tormenta o rayos a menos de 150 km, el panel muestra un mapa chico con las nubes y los rayos alrededor de tu ciudad. Tocándolo (o con ⌘M) se abre el mapa grande: una ventana con tus ciudades al costado, el mapa que se arrastra y se acerca, y abajo los momentos de la última hora para animarlos o recorrerlos uno por uno.
 - **Ajustes:** arriba de Avisos, una tarjeta dice si Truenito te está avisando o qué falta. Varias ciudades y por cuáles avisar, desde qué nivel, el sonido de cada nivel, horario de silencio para las amarillas, una pestaña Barra de menú con vista previa, temperatura y animación, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas. En Acerca de están las novedades, la ayuda y el enlace para invitar un cafecito.
 
 ## Privacidad y consumo
