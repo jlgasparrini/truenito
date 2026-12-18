@@ -2,38 +2,59 @@ import Foundation
 import Testing
 @testable import SMNCore
 
-@Suite("Satellite pictures")
+@Suite("Satellite map")
 struct SatelliteTests {
-    @Test func readsFramesFromTheListing() {
-        func row(_ stamp: String, _ size: String) -> String { "<a href=\"\(stamp)_GOES19-GLM-ssa-EXTENT3-\(size).jpg\">x</a>\n" }
-        let minutes = (0..<15).map { 13 * 60 + 36 + $0 * 5 }                                  // 13:36 to 14:46
-        let stamps = minutes.map { String(format: "2026351%02d%02d", $0 / 60, $0 % 60) }
-        let html = stamps.map { row($0, "1800x1080") + row($0, "3600x2160") }.joined() + row("20263511451", "900x540") + "latest.jpg"
-        let frames = Satellite.frames(inListing: html)
-        #expect(frames.count == 15)                                  // 14:51 has no large picture yet
-        #expect(frames.last?.date == ISO8601DateFormatter().date(from: "2026-12-17T14:46:00Z"))
-        #expect(frames.last?.url(.small).lastPathComponent == "20263511446_GOES19-GLM-ssa-EXTENT3-1800x1080.jpg")
-        let hour = Satellite.lastHour(frames)
-        #expect(hour.count == 7 && hour.last == frames.last)
-        #expect(hour.first?.date == frames.last?.date.addingTimeInterval(-3600))
-        #expect(Satellite.lastHour([]).isEmpty)
+    let iso = ISO8601DateFormatter()
+
+    @Test func readsCloudTimesWithGaps() {
+        let xml = "<Domains><DimensionDomain><ows:Identifier>time</ows:Identifier><Domain>2026-12-18T03:00:00Z/2026-12-18T03:40:00Z/PT10M,"
+            + "2026-12-18T04:00:00Z/2026-12-18T04:20:00Z/PT10M,2026-12-18T04:40:00Z</Domain></DimensionDomain></Domains>"
+        let times = Satellite.cloudTimes(inDomains: xml)
+        #expect(times.count == 9)                                   // 03:50 and 04:30 are missing
+        #expect(times.first == iso.date(from: "2026-12-18T03:00:00Z") && times.last == iso.date(from: "2026-12-18T04:40:00Z"))
+        #expect(Satellite.cloudTileURL(time: times[0], z: 6, x: 21, y: 38).absoluteString.hasSuffix(
+            "/best/GOES-East_ABI_GeoColor/default/2026-12-18T03:00:00Z/GoogleMapsCompatible_Level7/6/38/21.png"))
+        #expect(Satellite.cloudTimes(inDomains: "<html>404</html>").isEmpty)
     }
 
-    /// Straight down from the satellite the fixed grid is at its origin.
+    @Test func readsLightningTimes() throws {
+        let times = Satellite.lightningTimes(inJSON: Data(#"{"timestamps_int": [20261218043021, 20261218042021]}"#.utf8))
+        #expect(times == [iso.date(from: "2026-12-18T04:20:21Z")!, iso.date(from: "2026-12-18T04:30:21Z")!])
+        #expect(Satellite.lightningTileURL(time: times[1], .init(row: 2, col: 3)).absoluteString ==
+            "https://slider.cira.colostate.edu/data/imagery/2026/12/18/goes-19---full_disk/cira_glm_l2_group_energy/20261218043021/02/002_003.png")
+    }
+
+    /// Straight down from the satellite is the middle of the disk; Argentina is in its lower right quarter.
     @Test func projectsPlaces() {
-        let below = Satellite.pixel(Coordinate(lat: 0, lon: -75))
-        #expect(abs(below.x - 947) < 0.01 && abs(below.y + 658.5) < 0.01)
-        let ba = Satellite.pixel(Coordinate(lat: -34.6, lon: -58.4)), cba = Satellite.pixel(Coordinate(lat: -31.4, lon: -64.2))
-        #expect(ba.x > cba.x && ba.y > cba.y)                        // south-east of Córdoba
+        let below = Satellite.diskPixel(Coordinate(lat: 0, lon: -75.2))
+        #expect(abs(below.x - 1356) < 1 && abs(below.y - 1356) < 1)
+        let ba = Satellite.diskPixel(Coordinate(lat: -34.6, lon: -58.4)), cba = Satellite.diskPixel(Coordinate(lat: -31.4, lon: -64.2))
+        #expect(ba.x > cba.x && ba.y > cba.y)                       // south-east of Córdoba
+        #expect(Satellite.tiles(for: .argentina) == [.init(row: 2, col: 2), .init(row: 3, col: 2)])
     }
 
-    @Test func cropCentersTheCityAndStaysInside() {
-        let c = Satellite.Crop(around: riocuarto).position(of: riocuarto)
-        #expect(abs(c.x - 0.5) < 0.001 && abs(c.y - 0.5) < 0.001)
-        for place in [Coordinate(lat: -54.8, lon: -68.3), Coordinate(lat: -22.1, lon: -65.6), Coordinate(lat: -25.6, lon: -54.6)] {
-            let crop = Satellite.Crop(around: place), p = crop.position(of: place)
-            #expect(crop.y + crop.height <= Satellite.usableHeight / Satellite.height + 1e-9)
-            #expect((0...1).contains(p.x) && (0...1).contains(p.y))
+    @Test func paintsLightningOnTheMercatorArea() {
+        let area = Satellite.Area(south: -34, north: -32, west: -65, east: -63)
+        let target = Satellite.diskPixel(riocuarto)
+        // Strong lightning only within a few pixels of Río Cuarto.
+        let (pixels, height) = Satellite.lightningImage(area, width: 100) { x, y in
+            hypot(x - target.x, y - target.y) < 3 ? 255 : 0
         }
+        #expect(height > 100 && height < 125)                        // 2° of latitude are a bit taller than 2° of longitude
+        func alpha(_ col: Int, _ row: Int) -> UInt8 { pixels[(row * 100 + col) * 4 + 3] }
+        let col = Int((riocuarto.lon + 65) / 2 * 100)
+        let lit = (0..<height).filter { alpha(col, $0) > 0 }
+        #expect(!lit.isEmpty && alpha(5, 5) == 0)
+        #expect(pixels[(lit[0] * 100 + col) * 4] > 200)              // red
+    }
+
+    @Test func matchesLightningToCloudsForTheLastHour() {
+        let base = iso.date(from: "2026-12-18T03:00:00Z")!
+        let clouds = (0...8).map { base + Double($0) * 600 }                       // 03:00 to 04:20
+        let lightning = (0...10).map { base + Double($0) * 600 + 21 }               // 03:00:21 to 04:40:21
+        let (latest, hour) = Satellite.moments(clouds: clouds, lightning: lightning)
+        #expect(latest == .init(clouds: clouds[8], lightning: lightning[10]))       // the newest lightning, even if ahead
+        #expect(hour.count == 7 && hour.first?.clouds == clouds[2] && hour.last?.lightning == lightning[8])
+        #expect(Satellite.moments(clouds: [], lightning: lightning).latest == nil)
     }
 }

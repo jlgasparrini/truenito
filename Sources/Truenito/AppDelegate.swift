@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let n = UserDefaults.standard.string(forKey: "demoState").flatMap(Int.init), DemoState.all.indices.contains(n) {
             model.runDemo(DemoState.all[n], announce: false)
         }
+        if UserDefaults.standard.bool(forKey: "openSatellite") { satellite.show(model.cities) }
         #endif
     }
 

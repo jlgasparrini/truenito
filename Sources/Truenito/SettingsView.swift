@@ -325,7 +325,8 @@ struct SettingsView: View {
         Section {
             LabeledContent("Alertas") { Link("Servicio Meteorológico Nacional", destination: URL(string: "https://www.smn.gob.ar")!) }
             LabeledContent("Clima y búsqueda") { Link("Open-Meteo (CC BY 4.0)", destination: URL(string: "https://open-meteo.com")!) }
-            LabeledContent("Satélite y rayos") { Link("NOAA/NESDIS/STAR", destination: URL(string: "https://www.star.nesdis.noaa.gov/goes/")!) }
+            LabeledContent("Nubes") { Link("NASA GIBS", destination: URL(string: "https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api")!) }
+            LabeledContent("Rayos") { Link("CIRA/RAMMB SLIDER", destination: URL(string: "https://slider.cira.colostate.edu")!) }
             LabeledContent("Código abierto") { Link("GitHub (MIT)", destination: URL(string: "https://github.com/jlgasparrini/truenito")!) }
         } header: {
             Text("Datos y código")
