@@ -16,13 +16,13 @@ Necesita macOS 13 o superior. Funciona en Mac con Intel y con Apple silicon.
 ## Qué hace
 
 - **Avisa las alertas del SMN** que cubren tus ciudades, una sola vez por fenómeno. Vuelve a avisar si sube el nivel, una hora antes de que empeore ("Tormentas: pasa a naranja a las 18:00") y cuando termina.
-- **Ícono en la barra:** el fenómeno (tormenta, lluvia, viento, nieve) con un punto 🟡🟠🔴. Mientras la alerta está vigente, el ícono se anima: las gotas caen, el rayo titila, el copo gira y el viento se mueve (se puede apagar). Cuando llega algo nuevo, el punto parpadea y suena hasta que abrís el panel: Ping (amarilla), Hero (naranja) o Sosumi ×3 (roja). El sonido se corta solo a los 2 minutos.
+- **Ícono en la barra:** el fenómeno (tormenta, lluvia, viento, nieve) con un punto 🟡🟠🔴. Mientras la alerta está vigente, el ícono se anima: las gotas caen, el rayo titila, el copo gira y el viento se mueve (se puede apagar). Cuando llega algo nuevo, el punto parpadea y suena hasta que abrís el panel: Ping (amarilla), Hero (naranja) o Sosumi ×3 (roja), o los que elijas en Ajustes. El sonido se corta solo a los 2 minutos.
 - **Panel:** arriba, el estado en una línea ("● Sin alertas · actualizado hace 2 min") y el clima de ahora (tocalo y se abre la app Tiempo de Apple). Después, una tarjeta por fenómeno con sus tramos en una barra de colores y los milímetros, ráfagas y granizo que anuncia el SMN, y las recomendaciones.
 - **Aviso anticipado:** si el pronóstico marca riesgo moderado o alto, te lo dice a las 8 h o la noche anterior, aunque el SMN no haya emitido una alerta. Se puede apagar.
 - **Notificación** que dice cuándo es más probable y qué hacer, con dos botones: **Ver detalles** abre el panel y **Silenciar** corta el parpadeo y el sonido.
 - **Pronóstico estimado:** el riesgo de las próximas 24 h en una frase ("Riesgo moderado de tormenta desde las 14 h") con una barra por hora, o los próximos días con su riesgo, lluvia y temperatura, y cuántos modelos del clima coinciden.
 - **Satélite y rayos:** una ventana con la imagen del satélite GOES-19 alrededor de tu ciudad, los rayos detectados y la última hora animada.
-- **Ajustes:** varias ciudades y por cuáles avisar, desde qué nivel, sonido, horario de silencio para las amarillas, temperatura en la barra, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas. En Acerca de están las novedades, la ayuda y el enlace para invitar un cafecito.
+- **Ajustes:** arriba de Avisos, una tarjeta dice si Truenito te está avisando o qué falta. Varias ciudades y por cuáles avisar, desde qué nivel, el sonido de cada nivel, horario de silencio para las amarillas, una pestaña Barra de menú con vista previa, temperatura y animación, apariencia clara u oscura, abrir al iniciar sesión y actualizaciones automáticas. En Acerca de están las novedades, la ayuda y el enlace para invitar un cafecito.
 
 ## Privacidad y consumo
 

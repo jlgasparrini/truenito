@@ -86,14 +86,10 @@ final class AlertNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
     }
 
-    /// Yellow: one soft ping. Orange: one louder chime. Red: three chimes.
+    /// The level's sound from Settings (Ping, Hero and Sosumi by default); red plays it three times.
     func playSound(for level: AlertLevel) {
         log.notice("sound \(level.name(), privacy: .public)")
-        let (name, times) = switch level {
-        case .red: ("Sosumi", 3)
-        case .orange: ("Hero", 1)
-        case .yellow: ("Ping", 1)
-        }
+        let name = Preferences.sound(for: level), times = level == .red ? 3 : 1
         Task {
             for i in 0..<times {
                 if i > 0 { try? await Task.sleep(for: .milliseconds(900)) }

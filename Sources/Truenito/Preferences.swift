@@ -16,6 +16,7 @@ enum Preferences {
         static let appearance = "appearance"      // "system", "light" or "dark"
         static let showTemperature = "showTemperature"
         static let animateIcon = "animateIcon"
+        static func sound(_ level: AlertLevel) -> String { "sound.\(level.name())" }
         static let briefing = "briefing"          // BriefingTime.rawValue
         static let lastBriefing = "lastBriefing"
     }
@@ -33,6 +34,7 @@ enum Preferences {
                                       // Off by default with "reduce motion"; turning it on is the user's call.
                                       Key.animateIcon: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                                       Key.briefing: BriefingTime.morning.rawValue,
+                                      Key.sound(.yellow): "Ping", Key.sound(.orange): "Hero", Key.sound(.red): "Sosumi",
                                       Key.nightStart: 23, Key.nightEnd: 7])
     }
 
@@ -50,6 +52,12 @@ enum Preferences {
             for key in ["cityName", "lat", "lon"] { defaults.removeObject(forKey: key) }
         }
     }
+
+    /// System sound for each level, from /System/Library/Sounds.
+    static func sound(for level: AlertLevel) -> String { defaults.string(forKey: Key.sound(level)) ?? "Ping" }
+
+    static let systemSounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse",
+                               "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"]
 
     /// Animate the menu bar glyph while an alert is in force.
     static var animatesIcon: Bool { defaults.bool(forKey: Key.animateIcon) }

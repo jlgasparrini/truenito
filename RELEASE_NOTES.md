@@ -1,6 +1,8 @@
-# 2.2.0
+# 2.3.0
 
-**Novedades**
+**Ajustes renovados**
 
-- **Ícono animado durante una alerta:** las gotas caen, el rayo titila, el copo gira y el viento se mueve. Se ve también en la vista previa de Ajustes → General, donde se puede apagar. Si en Accesibilidad tenés activado Reducir movimiento, empieza apagado.
-- Los números del panel ruedan cuando cambian: la temperatura, "Termina en…" y "actualizado hace…".
+- Arriba de **Avisos**, una tarjeta dice si Truenito te está avisando ("1 ciudad · todas las alertas · con sonido") o qué falta: notificaciones de macOS apagadas, ninguna ciudad o ninguna campana activada.
+- **Sonido de cada nivel:** elegís el de la amarilla, la naranja y la roja entre los sonidos de macOS, y lo escuchás al elegirlo.
+- Nueva pestaña **Barra de menú**, con la vista previa, la temperatura y la animación del ícono.
+- Al pie de cada pestaña, los enlaces a GitHub y a Cafecito.

@@ -6,12 +6,13 @@ import SwiftUI
 /// One tab of the Settings window. Tabs keep every page short enough for a laptop screen.
 struct SettingsView: View {
     enum Tab: CaseIterable {
-        case cities, alerts, general, about
+        case cities, alerts, menuBar, general, about
 
         var title: String {
             switch self {
             case .cities: "Ciudades"
             case .alerts: "Avisos"
+            case .menuBar: "Barra de menú"
             case .general: "General"
             case .about: "Acerca de"
             }
@@ -21,6 +22,7 @@ struct SettingsView: View {
             switch self {
             case .cities: "mappin.and.ellipse"
             case .alerts: "bell.badge"
+            case .menuBar: "menubar.rectangle"
             case .general: "gearshape"
             case .about: "info.circle"
             }
@@ -38,6 +40,9 @@ struct SettingsView: View {
     @AppStorage(Preferences.Key.animateIcon) private var animateIcon = true
     @AppStorage(Preferences.Key.minimumLevel) private var minimumLevel = AlertLevel.yellow.rawValue
     @AppStorage(Preferences.Key.briefing) private var briefing = BriefingTime.morning.rawValue
+    @AppStorage(Preferences.Key.sound(.yellow)) private var soundYellow = "Ping"
+    @AppStorage(Preferences.Key.sound(.orange)) private var soundOrange = "Hero"
+    @AppStorage(Preferences.Key.sound(.red)) private var soundRed = "Sosumi"
 
     @State private var query = ""
     @State private var results: [City] = []
@@ -47,17 +52,22 @@ struct SettingsView: View {
     @State private var autoUpdate = true
 
     var body: some View {
-        Form {
-            switch tab {
-            case .cities: cities
-            case .alerts: alerts
-            case .general: general
-            case .about: about
+        VStack(spacing: 0) {
+            Form {
+                switch tab {
+                case .cities: cities
+                case .alerts: alerts
+                case .menuBar: menuBar
+                case .general: general
+                case .about: about
+                }
             }
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)            // the window's own background, so the links below match
+            .fixedSize(horizontal: false, vertical: true)
+            if tab != .about { links.padding(.bottom, 14) }      // Acerca de already says it, at length
         }
-        .formStyle(.grouped)
         .frame(width: 440)
-        .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: 100)          // a form measured at zero height has no rows and would stay there
         .environment(\.locale, Locale(identifier: "es_AR"))
     }
@@ -110,6 +120,7 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var alerts: some View {
+        Section { statusCard }
         Section {
             Picker(selection: $minimumLevel) {
                 ForEach(AlertLevel.allCases, id: \.rawValue) { level in
@@ -139,6 +150,16 @@ struct SettingsView: View {
             .disabled(!soundEnabled || !quietYellowAtNight)
         }
         Section {
+            soundPicker("Amarilla", .yellow, $soundYellow)
+            soundPicker("Naranja", .orange, $soundOrange)
+            soundPicker("Roja", .red, $soundRed)
+        } header: {
+            Text("Sonido de cada nivel")
+        } footer: {
+            Text("Al elegir uno lo escuchás. La roja suena tres veces.").sectionNote()
+        }
+        .disabled(!soundEnabled)
+        Section {
             Picker(selection: $briefing) {
                 Text("No").tag(BriefingTime.off.rawValue)
                 Text("Ese día, a las 8 h").tag(BriefingTime.morning.rawValue)
@@ -150,6 +171,47 @@ struct SettingsView: View {
         }
     }
 
+    private func soundPicker(_ title: String, _ level: AlertLevel, _ sound: Binding<String>) -> some View {
+        Picker(selection: sound) {
+            ForEach(Preferences.systemSounds, id: \.self) { Text($0).tag($0) }
+        } label: {
+            Label { Text(title) } icon: { Circle().fill(level.tint).frame(width: 9, height: 9) }
+        }
+        .onChange(of: sound.wrappedValue) { name in NSSound(named: name)?.play() }
+    }
+
+    /// What Truenito will do, in one sentence, or the one thing stopping it.
+    private var statusCard: some View {
+        let watched = model.cities.filter { !model.mutedCities.contains($0.id) }.count
+        let (symbol, color, title, detail): (String, Color, String, String) =
+            if !model.notificationsAllowed {
+                ("exclamationmark.triangle.fill", .orange, "Las notificaciones de macOS están desactivadas",
+                 "El ícono igual parpadea y suena, pero no aparece ningún aviso en pantalla.")
+            } else if model.cities.isEmpty {
+                ("mappin.slash", .secondary, "Todavía no elegiste una ciudad", "Agregala en la pestaña Ciudades.")
+            } else if watched == 0 {
+                ("bell.slash.fill", .secondary, "Ninguna ciudad tiene la campana activada",
+                 "Las alertas se ven en el panel, pero no te avisa. Activala en Ciudades.")
+            } else {
+                ("checkmark.shield.fill", .green, "Truenito te está avisando",
+                 [watched == 1 ? "1 ciudad" : "\(watched) ciudades",
+                  minimumLevel == AlertLevel.yellow.rawValue ? "todas las alertas"
+                      : "desde \(AlertLevel(rawValue: minimumLevel)?.name() ?? "")",
+                  soundEnabled ? "con sonido" : "sin sonido"].joined(separator: " · "))
+            }
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(color).frame(width: 28)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline)
+                Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if !model.notificationsAllowed {
+                    Button("Activar en Configuración…") { model.openNotificationSettings() }.padding(.top, 4)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
     private func hourPicker(_ title: String, _ hour: Binding<Int>) -> some View {
         Picker(title, selection: hour) {
             ForEach(0..<24, id: \.self) { Text("\($0) h").tag($0) }
@@ -158,15 +220,37 @@ struct SettingsView: View {
         .fixedSize()
     }
 
-    @ViewBuilder private var general: some View {
+    private var links: some View {
+        HStack(spacing: 5) {
+            Text("Truenito es gratis y de código abierto")
+            Text("·")
+            Link("GitHub ↗", destination: URL(string: "https://github.com/jlgasparrini/truenito")!)
+            Text("·")
+            Link("Cafecito ↗", destination: URL(string: "https://cafecito.app/jlgasparrini")!)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var menuBar: some View {
         Section {
             MenuBarPreview(alert: mostSevere(model.alerts), animated: animateIcon,
                            temperature: model.showTemperature ? model.places.first?.current?.temperatureText ?? "20°" : nil)
-            Toggle("Mostrar la temperatura en la barra de menú", isOn: $model.showTemperature)
+            Toggle(isOn: $model.showTemperature) {
+                Text("Mostrar la temperatura")
+                Text("La de tu primera ciudad, al lado del ícono.")
+            }
             Toggle(isOn: $animateIcon) {
                 Text("Animar el ícono durante una alerta")
                 Text("Las gotas caen, el rayo titila, el copo gira y el viento se mueve. Empieza apagado si en Accesibilidad activaste Reducir movimiento.")
             }
+        } footer: {
+            Text("Cuando llega una alerta nueva, el punto de color parpadea hasta que abrís el panel.").sectionNote()
+        }
+    }
+
+    @ViewBuilder private var general: some View {
+        Section {
             Picker("Apariencia", selection: $appearance) {
                 Text("Sistema").tag("system")
                 Text("Clara").tag("light")
@@ -178,13 +262,6 @@ struct SettingsView: View {
                 .onChange(of: launchAtLogin) { setLaunchAtLogin($0) }
             if let loginNote {
                 Text(loginNote).font(.callout).foregroundStyle(.secondary)
-            }
-            LabeledContent("Notificaciones de macOS") {
-                if model.notificationsAllowed {
-                    Label("Activadas", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                } else {
-                    Button("Activar…") { model.openNotificationSettings() }
-                }
             }
         }
 
@@ -304,6 +381,15 @@ struct SettingsView: View {
             loginNote = "No se pudo cambiar: \(error.localizedDescription)"
             launchAtLogin = SMAppService.mainApp.status == .enabled
         }
+    }
+}
+
+private extension Text {
+    /// A section footer read as a note: left-aligned and secondary, like System Settings.
+    func sectionNote() -> some View {
+        font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)                    // lines up with the rows' text
     }
 }
 
